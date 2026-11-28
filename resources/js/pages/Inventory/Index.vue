@@ -1,6 +1,6 @@
 <script setup>
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import SearchableSelect from '../../components/SearchableSelect.vue';
 import { formatPeso } from '../../formatPeso';
 import AdminLayout from '../../layouts/AdminLayout.vue';
@@ -48,6 +48,8 @@ const transferOpen = ref(false);
 const convertOpen = ref(false);
 const activeRow = ref(null);
 const expandedIds = ref([]);
+const actionMenuId = ref(null);
+const actionMenuStyle = ref({});
 
 const filters = useForm({
     search: props.filters.search,
@@ -73,6 +75,7 @@ const convertForm = useForm({
     notes: '',
 });
 
+const actionMenuRow = computed(() => props.rows.find((row) => row.id === actionMenuId.value) ?? null);
 const transferSourceBranches = computed(() =>
     (activeRow.value?.locations ?? []).filter((location) => location.branch_id && location.quantity > 0),
 );
@@ -149,7 +152,32 @@ function toggleRow(rowId) {
     expandedIds.value = [...expandedIds.value, rowId];
 }
 
+function closeActionMenu() {
+    actionMenuId.value = null;
+}
+
+function toggleActionMenu(row, event) {
+    if (actionMenuId.value === row.id) {
+        closeActionMenu();
+
+        return;
+    }
+
+    const rect = event.currentTarget.getBoundingClientRect();
+    const menuHeight = row.can_move ? 132 : 44;
+    const top = rect.bottom + 6 + menuHeight > window.innerHeight
+        ? Math.max(8, rect.top - menuHeight - 6)
+        : rect.bottom + 6;
+
+    actionMenuStyle.value = {
+        top: `${top}px`,
+        left: `${Math.max(8, rect.right - 176)}px`,
+    };
+    actionMenuId.value = row.id;
+}
+
 function openTransfer(row) {
+    closeActionMenu();
     activeRow.value = row;
     transferForm.clearErrors();
     transferForm.from_branch_id = row.locations.find((location) => location.branch_id && location.quantity > 0)?.branch_id ?? '';
@@ -161,6 +189,7 @@ function openTransfer(row) {
 }
 
 function openConvert(row) {
+    closeActionMenu();
     activeRow.value = row;
     convertForm.clearErrors();
     convertForm.branch_id = row.locations.find((location) => location.branch_id && location.quantity > 0)?.branch_id ?? '';
@@ -182,6 +211,20 @@ function submitTransfer() {
         },
     });
 }
+
+function closeActionMenuOnScroll() {
+    if (actionMenuId.value !== null) {
+        closeActionMenu();
+    }
+}
+
+onMounted(() => {
+    document.addEventListener('scroll', closeActionMenuOnScroll, true);
+});
+
+onUnmounted(() => {
+    document.removeEventListener('scroll', closeActionMenuOnScroll, true);
+});
 
 function submitConvert() {
     convertForm.post('/backoffice/inventory/conversions', {
@@ -276,7 +319,7 @@ function submitConvert() {
         </form>
 
         <div class="overflow-x-auto rounded-2xl border border-mist bg-white dark:border-white/10 dark:bg-white/5">
-            <table class="w-full min-w-[64rem] text-left text-sm">
+            <table class="w-full min-w-[48rem] text-left text-sm">
                 <thead class="text-ink/50 dark:text-foam/50">
                     <tr class="border-b border-mist dark:border-white/10">
                         <th class="w-10 px-4 py-3 font-medium"><span class="sr-only">Expand</span></th>
@@ -317,35 +360,27 @@ function submitConvert() {
                             <td class="px-4 py-3 font-medium">{{ row.product }}</td>
                             <td class="px-4 py-3">{{ row.variant }}</td>
                             <td class="px-4 py-3">{{ row.sku || '—' }}</td>
-                            <td class="px-4 py-3 font-medium tabular-nums">{{ row.total_quantity }}</td>
-                            <td class="px-4 py-3">{{ row.purchase_price }}</td>
-                            <td class="px-4 py-3">{{ row.retail_price }}</td>
-                            <td class="px-4 py-3">{{ row.markup }}</td>
+                            <td class="px-4 py-3 font-medium whitespace-nowrap tabular-nums">{{ row.total_quantity }}</td>
+                            <td class="px-4 py-3 whitespace-nowrap">{{ row.purchase_price }}</td>
+                            <td class="px-4 py-3 whitespace-nowrap">{{ row.retail_price }}</td>
+                            <td class="px-4 py-3 whitespace-nowrap">{{ row.markup }}</td>
                             <td class="px-4 py-3">
-                                <div class="flex flex-wrap gap-2">
-                                    <Link
-                                        class="inline-flex h-9 items-center rounded-xl border border-mist px-3 text-sm font-medium dark:border-white/15"
-                                        :href="`/backoffice/inventory/products/${row.variant_id}`"
-                                    >
-                                        View
-                                    </Link>
-                                    <template v-if="row.can_move">
-                                        <button
-                                            class="h-9 rounded-xl border border-mist px-3 text-sm font-medium dark:border-white/15"
-                                            type="button"
-                                            @click="openTransfer(row)"
-                                        >
-                                            Stock Transfer
-                                        </button>
-                                        <button
-                                            class="h-9 rounded-xl bg-pine px-3 text-sm font-medium text-foam"
-                                            type="button"
-                                            @click="openConvert(row)"
-                                        >
-                                            Convert Stock
-                                        </button>
-                                    </template>
-                                </div>
+                                <button
+                                    class="inline-flex h-9 items-center gap-2 rounded-xl border border-mist px-3 text-sm font-medium whitespace-nowrap dark:border-white/15"
+                                    type="button"
+                                    :aria-expanded="actionMenuId === row.id"
+                                    :aria-label="`Actions for ${row.product}`"
+                                    @click="toggleActionMenu(row, $event)"
+                                >
+                                    Actions
+                                    <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                                        <path
+                                            fill-rule="evenodd"
+                                            d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 10.94l3.71-3.71a.75.75 0 1 1 1.06 1.06l-4.24 4.24a.75.75 0 0 1-1.06 0L5.21 8.29a.75.75 0 0 1 .02-1.08Z"
+                                            clip-rule="evenodd"
+                                        />
+                                    </svg>
+                                </button>
                             </td>
                         </tr>
                         <tr v-if="isExpanded(row.id)" class="border-b border-mist bg-mist/40 dark:border-white/10 dark:bg-white/5">
@@ -376,6 +411,41 @@ function submitConvert() {
             </table>
         </div>
     </div>
+
+    <Teleport to="body">
+        <div class="admin-shell contents">
+            <div v-if="actionMenuRow" class="fixed inset-0 z-40" @click="closeActionMenu" />
+            <div
+                v-if="actionMenuRow"
+                class="fixed z-50 flex w-44 flex-col overflow-hidden rounded-2xl border border-mist bg-foam py-1 shadow-lg dark:border-white/10 dark:bg-ink"
+                :style="actionMenuStyle"
+            >
+                <Link
+                    class="px-4 py-2.5 text-left text-sm font-medium hover:bg-mist/70 dark:hover:bg-white/10"
+                    :href="`/backoffice/inventory/products/${actionMenuRow.variant_id}`"
+                    @click="closeActionMenu"
+                >
+                    View
+                </Link>
+                <button
+                    v-if="actionMenuRow.can_move"
+                    class="px-4 py-2.5 text-left text-sm font-medium hover:bg-mist/70 dark:hover:bg-white/10"
+                    type="button"
+                    @click="openTransfer(actionMenuRow)"
+                >
+                    Stock Transfer
+                </button>
+                <button
+                    v-if="actionMenuRow.can_move"
+                    class="px-4 py-2.5 text-left text-sm font-medium hover:bg-mist/70 dark:hover:bg-white/10"
+                    type="button"
+                    @click="openConvert(actionMenuRow)"
+                >
+                    Convert Stock
+                </button>
+            </div>
+        </div>
+    </Teleport>
 
     <div v-if="transferOpen && activeRow" class="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 px-4">
         <div class="flex w-full max-w-lg flex-col gap-4 rounded-2xl bg-foam p-6 dark:bg-ink">
