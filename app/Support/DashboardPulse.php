@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Enums\CatalogItemType;
 use App\Enums\PosCashMovementType;
+use App\Models\Branch;
 use App\Models\BranchInventory;
 use App\Models\Business;
 use App\Models\PosCashMovement;
@@ -53,6 +54,65 @@ class DashboardPulse
             'drawer' => $this->drawer($today),
             'open_shifts' => $this->openShifts(),
             'variances' => $this->variances($today),
+        ];
+    }
+
+    /**
+     * @return array{
+     *     expected_total: string,
+     *     branches: list<array{
+     *         id: int,
+     *         name: string,
+     *         total: string,
+     *         remits: list<array{id: int, closed_by: string, closed_at: string, amount: string}>
+     *     }>
+     * }
+     */
+    public function remittances(): array
+    {
+        $today = ReportPeriod::day();
+        $shifts = PosShift::query()
+            ->whereNotNull('closed_at')
+            ->whereNotNull('remit_amount')
+            ->whereBetween('closed_at', [$today->from, $today->to])
+            ->orderBy('closed_at')
+            ->orderBy('id')
+            ->get()
+            ->groupBy('branch_id');
+        $branchIds = $shifts->keys()->filter()->all();
+        $branches = Branch::query()
+            ->operational()
+            ->where(function ($query) use ($branchIds): void {
+                $query->where('is_active', true);
+
+                if ($branchIds !== []) {
+                    $query->orWhereIn('id', $branchIds);
+                }
+            })
+            ->orderBy('name')
+            ->orderBy('id')
+            ->get(['id', 'name']);
+        $panels = $branches->map(function (Branch $branch) use ($shifts): array {
+            /** @var Collection<int, PosShift> $rows */
+            $rows = $shifts->get($branch->id, collect());
+            $amount = round((float) $rows->sum('remit_amount'), 2);
+
+            return [
+                'id' => $branch->id,
+                'name' => $branch->name,
+                'total' => Peso::format($amount),
+                'remits' => $rows->map(fn (PosShift $shift): array => [
+                    'id' => $shift->id,
+                    'closed_by' => $shift->closed_by_name ?: 'Unknown',
+                    'closed_at' => $shift->closed_at?->timezone(ReportPeriod::ZONE)->format('M j, g:i A') ?? '',
+                    'amount' => Peso::format($shift->remit_amount),
+                ])->values()->all(),
+            ];
+        })->all();
+
+        return [
+            'expected_total' => Peso::format(round((float) $shifts->flatten()->sum('remit_amount'), 2)),
+            'branches' => $panels,
         ];
     }
 

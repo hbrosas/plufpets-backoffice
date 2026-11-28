@@ -200,6 +200,12 @@ watch(visibleIds, (ids) => {
         >
             Export
         </button>
+        <Link
+            class="inline-flex h-10 items-center rounded-xl border border-mist px-4 text-sm font-medium transition hover:border-pine dark:border-white/15 dark:hover:border-sand"
+            :href="filters.category ? `/backoffice/shop/catalog/prices?category=${encodeURIComponent(filters.category)}` : '/backoffice/shop/catalog/prices'"
+        >
+            Update prices
+        </Link>
         <button
             class="h-10 rounded-xl border border-mist px-4 text-sm font-medium transition hover:border-pine dark:border-white/15 dark:hover:border-sand"
             type="button"

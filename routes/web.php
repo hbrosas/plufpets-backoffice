@@ -9,6 +9,7 @@ use App\Http\Controllers\CatalogItemController;
 use App\Http\Controllers\CatalogItemExportController;
 use App\Http\Controllers\CatalogItemImportController;
 use App\Http\Controllers\CatalogMetaController;
+use App\Http\Controllers\CatalogPriceController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\CategoryImportController;
 use App\Http\Controllers\DashboardController;
@@ -292,6 +293,8 @@ Route::prefix('backoffice')->group(function () {
                     ->name('catalog.import.store');
                 Route::get('catalog/export', CatalogItemExportController::class)
                     ->name('catalog.export');
+                Route::get('catalog/prices', [CatalogPriceController::class, 'index'])->name('catalog.prices');
+                Route::put('catalog/prices', [CatalogPriceController::class, 'update'])->name('catalog.prices.update');
                 Route::post('catalog/bulk', [CatalogItemController::class, 'bulk'])
                     ->name('catalog.bulk');
                 Route::post('catalog/{catalog_item}/duplicate', [CatalogItemController::class, 'duplicate'])

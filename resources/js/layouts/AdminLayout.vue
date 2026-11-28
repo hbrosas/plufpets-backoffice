@@ -216,6 +216,7 @@ const backLink = computed(() => {
     const path = currentPath.value;
     const links = [
         [/^\/backoffice\/reports\//, '/backoffice/dashboard', 'Back to dashboard'],
+        [/^\/backoffice\/shop\/catalog\/prices$/, '/backoffice/shop/catalog', 'Back to catalog'],
         [/^\/backoffice\/inventory\/adjustments\/\d+$/, '/backoffice/inventory/adjustments', 'Back to stock adjustments'],
         [/^\/backoffice\/inventory\/products\/.+/, '/backoffice/inventory', 'Back to inventory'],
         [/^\/backoffice\/inventory\/purchase-orders\/.+/, '/backoffice/inventory/purchase-orders', 'Back to purchase orders'],
@@ -278,6 +279,7 @@ const pageTitle = computed(() => {
         ['/backoffice/shop/banner', 'Banner'],
         ['/backoffice/shop/settings', 'Settings'],
         ['/backoffice/shop/branches', 'Branches'],
+        ['/backoffice/shop/catalog/prices', 'Update prices'],
         ['/backoffice/shop/catalog-meta', 'Categories & Brands'],
         ['/backoffice/shop/modifiers', 'Modifiers'],
         ['/backoffice/shop/catalog', 'Catalog'],

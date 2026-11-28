@@ -16,6 +16,7 @@ defineOptions({
 const props = defineProps({
     pulse: { default: null },
     categoryTrend: { default: null },
+    remittances: { default: null },
     commissions: { default: null },
     stock: { default: null },
     branchOrders: { type: Array, default: () => [] },
@@ -49,6 +50,7 @@ const tabs = computed(() => [
     { id: 'activities', label: "Today's Activities" },
     ...(props.schedule ? [{ id: 'employees', label: 'Calendar' }] : []),
     ...(props.pulse ? [{ id: 'sales', label: 'Sales' }] : []),
+    ...(props.remittances ? [{ id: 'remittances', label: 'Remittances' }] : []),
     ...(props.commissions ? [{ id: 'commissions', label: 'Commissions' }] : []),
     ...(props.stock ? [{ id: 'stock', label: 'Stock' }] : []),
 ]);
@@ -318,6 +320,38 @@ function reviewRequest(filing, status) {
                                 <span class="text-ink/55 dark:text-foam/50"> · {{ row.closed_by }}</span>
                             </span>
                             <span class="font-medium text-danger">{{ row.direction }} {{ row.variance }}</span>
+                        </li>
+                    </ul>
+                </article>
+            </div>
+        </section>
+
+        <section v-if="!employeeView && remittances" v-show="tab === 'remittances'" id="overview-panel-remittances" class="flex flex-col gap-4" role="tabpanel" aria-labelledby="overview-tab-remittances">
+            <article class="flex flex-col gap-2 rounded-2xl border border-mist bg-white p-5 dark:border-white/10 dark:bg-white/5">
+                <p class="text-sm text-ink/60 dark:text-foam/60">Expected to receive</p>
+                <p class="text-3xl font-medium">{{ remittances.expected_total }}</p>
+                <p class="text-sm text-ink/55 dark:text-foam/50">Today</p>
+            </article>
+
+            <p v-if="remittances.branches.length === 0" class="text-sm text-ink/55 dark:text-foam/50">No branches yet.</p>
+            <div v-else class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                <article
+                    v-for="branch in remittances.branches"
+                    :key="branch.id"
+                    class="flex flex-col gap-3 rounded-2xl border border-mist bg-white p-5 dark:border-white/10 dark:bg-white/5"
+                >
+                    <div class="flex items-start justify-between gap-3">
+                        <h3 class="text-lg font-medium">{{ branch.name }}</h3>
+                        <p class="text-lg font-medium">{{ branch.total }}</p>
+                    </div>
+                    <p v-if="branch.remits.length === 0" class="text-sm text-ink/55 dark:text-foam/50">No remittances today.</p>
+                    <ul v-else class="flex flex-col gap-2">
+                        <li v-for="remit in branch.remits" :key="remit.id" class="flex items-start justify-between gap-3 text-sm">
+                            <span>
+                                <span class="font-medium">{{ remit.closed_by }}</span>
+                                <span class="text-ink/55 dark:text-foam/50"> · {{ remit.closed_at }}</span>
+                            </span>
+                            <span>{{ remit.amount }}</span>
                         </li>
                     </ul>
                 </article>

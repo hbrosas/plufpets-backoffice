@@ -109,6 +109,7 @@ class PermissionAccessTest extends TestCase
             'sold items' => ['/backoffice/sales/items', 'sales.view'],
             'shifts' => ['/backoffice/sales/shifts', 'sales.view'],
             'catalog' => ['/backoffice/shop/catalog', 'shop.catalog'],
+            'catalog prices' => ['/backoffice/shop/catalog/prices', 'shop.catalog'],
             'categories and brands' => ['/backoffice/shop/catalog-meta', 'shop.catalog-meta'],
             'modifiers' => ['/backoffice/shop/modifiers', 'shop.modifiers'],
             'branches' => ['/backoffice/shop/branches', 'shop.branches'],

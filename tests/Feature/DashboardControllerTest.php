@@ -192,6 +192,83 @@ class DashboardControllerTest extends TestCase
                 ->where('categoryTrend.categories.2.items.0.name', 'Walk-in extra'));
     }
 
+    public function test_dashboard_lists_todays_branch_remittances(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-06-15 04:00:00', 'UTC'));
+
+        $greenheights = Branch::factory()->create(['name' => 'Greenheights']);
+        $sanPedro = Branch::factory()->create(['name' => 'San Pedro']);
+        Branch::factory()->create(['name' => 'Makati']);
+        $closedShop = Branch::factory()->create(['name' => 'Closed shop', 'is_active' => false]);
+        PosShift::factory()->closed()->create([
+            'branch_id' => $greenheights->id,
+            'closed_by_name' => 'Ada Groomer',
+            'closed_at' => CarbonImmutable::parse('2026-06-15 02:00:00', 'UTC'),
+            'remit_amount' => 1000,
+        ]);
+        PosShift::factory()->closed()->create([
+            'branch_id' => $greenheights->id,
+            'closed_by_name' => 'Ben Cashier',
+            'closed_at' => CarbonImmutable::parse('2026-06-15 03:30:00', 'UTC'),
+            'remit_amount' => 250,
+        ]);
+        PosShift::factory()->closed()->create([
+            'branch_id' => $sanPedro->id,
+            'closed_by_name' => 'Cara Lopez',
+            'closed_at' => CarbonImmutable::parse('2026-06-15 03:00:00', 'UTC'),
+            'remit_amount' => 400,
+        ]);
+        PosShift::factory()->closed()->create([
+            'branch_id' => $closedShop->id,
+            'closed_by_name' => 'Dana Clerk',
+            'closed_at' => CarbonImmutable::parse('2026-06-15 01:00:00', 'UTC'),
+            'remit_amount' => 50,
+        ]);
+        PosShift::factory()->create([
+            'branch_id' => $greenheights->id,
+            'remit_amount' => 999,
+        ]);
+        PosShift::factory()->closed()->create([
+            'branch_id' => $greenheights->id,
+            'closed_at' => CarbonImmutable::parse('2026-06-14 02:00:00', 'UTC'),
+            'remit_amount' => 999,
+        ]);
+        PosShift::factory()->closed()->create([
+            'branch_id' => $sanPedro->id,
+            'closed_at' => CarbonImmutable::parse('2026-06-15 03:15:00', 'UTC'),
+            'remit_amount' => null,
+        ]);
+
+        $this->actingAsEmployee()
+            ->get('/backoffice/dashboard')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('remittances.expected_total', '₱1,700.00')
+                ->has('remittances.branches', 4)
+                ->where('remittances.branches.0.name', 'Closed shop')
+                ->where('remittances.branches.0.total', '₱50.00')
+                ->where('remittances.branches.0.remits.0.closed_by', 'Dana Clerk')
+                ->where('remittances.branches.0.remits.0.closed_at', 'Jun 15, 9:00 AM')
+                ->where('remittances.branches.0.remits.0.amount', '₱50.00')
+                ->where('remittances.branches.1.name', 'Greenheights')
+                ->where('remittances.branches.1.total', '₱1,250.00')
+                ->has('remittances.branches.1.remits', 2)
+                ->where('remittances.branches.1.remits.0.closed_by', 'Ada Groomer')
+                ->where('remittances.branches.1.remits.0.closed_at', 'Jun 15, 10:00 AM')
+                ->where('remittances.branches.1.remits.0.amount', '₱1,000.00')
+                ->where('remittances.branches.1.remits.1.closed_by', 'Ben Cashier')
+                ->where('remittances.branches.1.remits.1.closed_at', 'Jun 15, 11:30 AM')
+                ->where('remittances.branches.1.remits.1.amount', '₱250.00')
+                ->where('remittances.branches.2.name', 'Makati')
+                ->where('remittances.branches.2.total', '₱0.00')
+                ->has('remittances.branches.2.remits', 0)
+                ->where('remittances.branches.3.name', 'San Pedro')
+                ->where('remittances.branches.3.total', '₱400.00')
+                ->has('remittances.branches.3.remits', 1)
+                ->where('remittances.branches.3.remits.0.closed_by', 'Cara Lopez')
+                ->where('remittances.branches.3.remits.0.amount', '₱400.00'));
+    }
+
     public function test_category_trend_groups_sales_by_week_fortnight_and_month(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-06-15 04:00:00', 'UTC'));
@@ -362,6 +439,7 @@ class DashboardControllerTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Dashboard')
                 ->where('pulse', null)
+                ->where('remittances', null)
                 ->where('stock', null)
                 ->missing('activeStaffCount')
                 ->where('commissions.scope', 'self')

@@ -47,6 +47,7 @@ class DashboardController extends Controller
         return Inertia::render('Dashboard', [
             'pulse' => $canSeeSales ? $pulse->today() : null,
             'categoryTrend' => $canSeeSales ? $pulse->categoryTrend($trend) : null,
+            'remittances' => $canSeeSales ? $pulse->remittances() : null,
             'commissions' => $this->commissions($request, $reports, $canSeeAllCommissions, $employeeId),
             'stock' => EmployeeSession::allows('inventory.view') ? $pulse->stock() : null,
             'branchOrders' => $isEmployeeDashboard ? [] : $this->branchOrders(),
