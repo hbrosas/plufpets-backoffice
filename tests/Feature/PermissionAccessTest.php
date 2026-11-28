@@ -120,6 +120,7 @@ class PermissionAccessTest extends TestCase
             'inventory' => ['/backoffice/inventory', 'inventory.view'],
             'inventory file export' => ['/backoffice/inventory/export?format=pdf', 'inventory.view'],
             'stock adjustments' => ['/backoffice/inventory/adjustments', 'inventory.adjust'],
+            'stock adjustment form' => ['/backoffice/inventory/adjustments/create', 'inventory.adjust'],
             'purchase orders' => ['/backoffice/inventory/purchase-orders', 'inventory.purchase-orders'],
             'delivery orders' => ['/backoffice/inventory/delivery-orders', 'inventory.delivery-orders'],
             'stock assignments' => ['/backoffice/inventory/stock-assignments', 'inventory.stock-assignments'],

@@ -34,6 +34,9 @@ const props = defineProps({
 const page = usePage();
 const flash = computed(() => page.props.flash ?? {});
 const importOpen = ref(false);
+const exportOpen = ref(false);
+const exportScope = ref('products');
+const exportHref = computed(() => `/backoffice/shop/catalog/export?scope=${exportScope.value}`);
 const selectedIds = ref([]);
 const dialog = ref(null);
 const categoryName = ref('');
@@ -79,6 +82,11 @@ const filters = useForm({
     type: props.filters.type,
     category: props.filters.category,
 });
+
+function openExport() {
+    exportScope.value = filters.type === 'service' ? 'services' : 'products';
+    exportOpen.value = true;
+}
 
 function applyFilters() {
     filters.get('/backoffice/shop/catalog', {
@@ -185,6 +193,13 @@ watch(visibleIds, (ids) => {
     <Head title="Catalog" />
 
     <Teleport defer to="#admin-header-actions">
+        <button
+            class="h-10 rounded-xl border border-mist px-4 text-sm font-medium transition hover:border-pine dark:border-white/15 dark:hover:border-sand"
+            type="button"
+            @click="openExport"
+        >
+            Export
+        </button>
         <button
             class="h-10 rounded-xl border border-mist px-4 text-sm font-medium transition hover:border-pine dark:border-white/15 dark:hover:border-sand"
             type="button"
@@ -460,6 +475,46 @@ watch(visibleIds, (ids) => {
                     {{ bulkForm.processing ? 'Saving…' : dialog === 'delete' ? 'Delete' : 'Apply' }}
                 </button>
             </form>
+        </div>
+
+        <div
+            v-if="exportOpen"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 px-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="catalog-export-title"
+        >
+            <div class="flex w-full max-w-md flex-col gap-4 rounded-2xl bg-foam p-6 dark:bg-ink">
+                <div class="flex items-start justify-between gap-4">
+                    <h2 id="catalog-export-title" class="text-lg font-medium">Export products</h2>
+                    <button class="text-sm font-medium" type="button" @click="exportOpen = false">Close</button>
+                </div>
+                <p class="text-sm text-ink/70 dark:text-foam/70">
+                    Download a CSV in the same columns as bulk upload.
+                </p>
+                <fieldset class="flex flex-col gap-3">
+                    <legend class="text-sm font-medium">Include</legend>
+                    <label class="flex items-center gap-3 text-sm">
+                        <input v-model="exportScope" class="h-4 w-4 accent-pine" type="radio" value="products" />
+                        Products only
+                    </label>
+                    <label class="flex items-center gap-3 text-sm">
+                        <input v-model="exportScope" class="h-4 w-4 accent-pine" type="radio" value="services" />
+                        Services only
+                    </label>
+                    <label class="flex items-center gap-3 text-sm">
+                        <input v-model="exportScope" class="h-4 w-4 accent-pine" type="radio" value="all" />
+                        Products & Services
+                    </label>
+                </fieldset>
+                <a
+                    class="inline-flex h-11 items-center justify-center rounded-xl bg-pine text-sm font-medium text-foam transition hover:bg-pine/90"
+                    :href="exportHref"
+                    @click="exportOpen = false"
+                >
+                    Export
+                </a>
+            </div>
         </div>
 
         <CsvImportDialog

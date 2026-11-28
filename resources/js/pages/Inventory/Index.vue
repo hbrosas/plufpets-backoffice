@@ -230,7 +230,7 @@ function submitConvert() {
             <Link
                 v-if="canAdjust"
                 class="inline-flex h-11 items-center rounded-xl bg-pine px-4 text-sm font-medium text-foam"
-                href="/backoffice/inventory/adjustments"
+                href="/backoffice/inventory/adjustments/create"
             >
                 Stock Adjustment
             </Link>

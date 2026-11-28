@@ -346,6 +346,7 @@ class DashboardPulse
             ->leftJoin('catalog_item_variants', 'catalog_item_variants.id', '=', 'pos_sale_items.catalog_item_variant_id')
             ->leftJoin('catalog_items', 'catalog_items.id', '=', 'catalog_item_variants.catalog_item_id')
             ->leftJoin('categories', 'categories.id', '=', 'catalog_items.category_id')
+            ->leftJoin('pos_categories', 'pos_categories.id', '=', 'categories.pos_category_id')
             ->leftJoin('branches', 'branches.id', '=', 'pos_sales.branch_id')
             ->whereNull('pos_sales.refunded_at')
             ->whereBetween('pos_sales.sold_at', [$period->from, $period->to])
@@ -355,7 +356,7 @@ class DashboardPulse
                 'pos_sale_items.line_total',
                 'pos_sales.sold_at',
                 'catalog_items.name as catalog_name',
-                'categories.name as category',
+                'pos_categories.name as category',
                 'branches.name as branch',
             ])
             ->each(function (PosSaleItem $item): void {

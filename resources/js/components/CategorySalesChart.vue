@@ -147,7 +147,7 @@ function isSelected(name, index) {
                 <p class="text-sm text-ink/55 dark:text-foam/50">{{ periodLabel }}</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-                <div class="flex flex-wrap gap-2" role="tablist" aria-label="Category trend">
+                <div class="flex flex-wrap gap-2" role="tablist" aria-label="POS category trend">
                     <button
                         v-for="item in grains"
                         :key="item.value"
@@ -168,7 +168,7 @@ function isSelected(name, index) {
             </div>
         </div>
         <p v-if="categories.length === 0" class="rounded-2xl border border-mist bg-white px-5 py-8 text-sm text-ink/55 dark:border-white/10 dark:bg-white/5 dark:text-foam/50">
-            No category sales in this period.
+            No POS category sales in this period.
         </p>
         <div v-else class="grid gap-4 lg:grid-cols-2">
             <article

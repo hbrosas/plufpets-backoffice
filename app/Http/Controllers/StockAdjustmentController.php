@@ -7,6 +7,8 @@ use App\Http\Requests\StoreStockAdjustmentRequest;
 use App\Models\Branch;
 use App\Models\Brand;
 use App\Models\Category;
+use App\Models\StockAdjustment;
+use App\Models\StockAdjustmentLine;
 use App\Support\EmployeeSession;
 use App\Support\StockAdjustmentLines;
 use App\Support\TestingMode;
@@ -18,6 +20,58 @@ use Inertia\Response;
 
 class StockAdjustmentController extends Controller
 {
+    public function index(): Response
+    {
+        $adjustments = StockAdjustment::query()
+            ->with(['branch:id,name', 'brand:id,name', 'category:id,name'])
+            ->withCount('lines')
+            ->latest('id')
+            ->paginate(20)
+            ->withQueryString()
+            ->through(fn (StockAdjustment $adjustment): array => [
+                'id' => $adjustment->id,
+                'when' => $adjustment->created_at?->timezone((string) config('app.timezone'))->format('M j, Y g:i A') ?? '',
+                'branch' => (string) ($adjustment->branch->name ?? 'Branch'),
+                'scope' => $this->scopeLabel($adjustment),
+                'lines' => (int) $adjustment->lines_count,
+                'recorded_by' => $this->recordedBy($adjustment),
+                'sale' => $adjustment->record_as_sale ? 'Recorded as a sale' : 'Quantity only',
+            ]);
+
+        return Inertia::render('Inventory/AdjustmentHistory', [
+            'adjustments' => $adjustments,
+        ]);
+    }
+
+    public function show(StockAdjustment $stockAdjustment): Response
+    {
+        $stockAdjustment->load([
+            'branch:id,name',
+            'brand:id,name',
+            'category:id,name',
+            'sale:id,number',
+            'lines' => fn ($query) => $query
+                ->with([
+                    'variant:id,catalog_item_id,name,sku',
+                    'variant.catalogItem:id,name',
+                ])
+                ->orderBy('id'),
+        ]);
+
+        return Inertia::render('Inventory/AdjustmentDetail', [
+            'adjustment' => [
+                'id' => $stockAdjustment->id,
+                'when' => $stockAdjustment->created_at?->timezone((string) config('app.timezone'))->format('M j, Y g:i A') ?? '',
+                'branch' => (string) ($stockAdjustment->branch->name ?? 'Branch'),
+                'scope' => $this->scopeLabel($stockAdjustment),
+                'recorded_by' => $this->recordedBy($stockAdjustment),
+                'sale' => $stockAdjustment->record_as_sale ? 'Recorded as a sale' : 'Quantity only',
+                'sale_number' => $stockAdjustment->sale?->number,
+                'lines' => $stockAdjustment->lines->map(fn (StockAdjustmentLine $line): array => $this->lineDetails($line))->all(),
+            ],
+        ]);
+    }
+
     public function create(Request $request, StockAdjustmentLines $lines): Response
     {
         $filters = $this->filters($request);
@@ -67,6 +121,45 @@ class StockAdjustmentController extends Controller
             ->with('status', $adjustment->pos_sale_id === null
                 ? 'Stock adjusted.'
                 : 'Stock adjusted and recorded as a sale.');
+    }
+
+    private function scopeLabel(StockAdjustment $adjustment): string
+    {
+        return match ($adjustment->scope) {
+            'brand' => (string) ($adjustment->brand->name ?? 'Brand'),
+            'category' => (string) ($adjustment->category->name ?? 'Category'),
+            default => 'All products',
+        };
+    }
+
+    private function recordedBy(StockAdjustment $adjustment): string
+    {
+        $name = filled($adjustment->recorded_by_name) ? $adjustment->recorded_by_name : 'Staff';
+
+        if (filled($adjustment->recorded_by_employee_number)) {
+            return $name.' · '.$adjustment->recorded_by_employee_number;
+        }
+
+        return $name;
+    }
+
+    /**
+     * @return array{product: string, variant: string, sku: string, previous: int, quantity: int, change: int, sale: bool}
+     */
+    private function lineDetails(StockAdjustmentLine $line): array
+    {
+        $variant = $line->variant;
+        $variantName = (string) ($variant->name ?? '');
+
+        return [
+            'product' => (string) ($variant?->catalogItem?->name ?? 'Product'),
+            'variant' => strcasecmp($variantName, 'Default') === 0 ? '' : $variantName,
+            'sku' => (string) ($variant->sku ?? ''),
+            'previous' => (int) $line->previous_quantity,
+            'quantity' => (int) $line->quantity,
+            'change' => (int) $line->quantity - (int) $line->previous_quantity,
+            'sale' => (bool) $line->record_as_sale,
+        ];
     }
 
     /**

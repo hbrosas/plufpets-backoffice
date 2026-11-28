@@ -6,6 +6,7 @@ use App\Http\Controllers\BrandController;
 use App\Http\Controllers\BrandImportController;
 use App\Http\Controllers\BusinessController;
 use App\Http\Controllers\CatalogItemController;
+use App\Http\Controllers\CatalogItemExportController;
 use App\Http\Controllers\CatalogItemImportController;
 use App\Http\Controllers\CatalogMetaController;
 use App\Http\Controllers\CategoryController;
@@ -289,6 +290,8 @@ Route::prefix('backoffice')->group(function () {
                 Route::post('catalog/import', [CatalogItemImportController::class, 'store'])
                     ->middleware('throttle:catalog-import')
                     ->name('catalog.import.store');
+                Route::get('catalog/export', CatalogItemExportController::class)
+                    ->name('catalog.export');
                 Route::post('catalog/bulk', [CatalogItemController::class, 'bulk'])
                     ->name('catalog.bulk');
                 Route::post('catalog/{catalog_item}/duplicate', [CatalogItemController::class, 'duplicate'])
@@ -380,8 +383,10 @@ Route::prefix('backoffice')->group(function () {
             });
 
             Route::middleware('employee.permission:inventory.adjust')->group(function () {
-                Route::get('adjustments', [StockAdjustmentController::class, 'create'])->name('adjustments.create');
+                Route::get('adjustments', [StockAdjustmentController::class, 'index'])->name('adjustments.index');
+                Route::get('adjustments/create', [StockAdjustmentController::class, 'create'])->name('adjustments.create');
                 Route::post('adjustments', [StockAdjustmentController::class, 'store'])->name('adjustments.store');
+                Route::get('adjustments/{stock_adjustment}', [StockAdjustmentController::class, 'show'])->name('adjustments.show');
                 Route::post('transfers', [StockTransferController::class, 'store'])->name('transfers.store');
                 Route::post('conversions', [StockConversionController::class, 'store'])->name('conversions.store');
             });

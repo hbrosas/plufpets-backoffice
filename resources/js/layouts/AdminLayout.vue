@@ -43,6 +43,7 @@ const menu = [
         prefix: '/backoffice/inventory',
         items: [
             { name: 'Inventory', href: '/backoffice/inventory', match: '/backoffice/inventory', permission: 'inventory.view' },
+            { name: 'Stock Adjustments', href: '/backoffice/inventory/adjustments', match: '/backoffice/inventory/adjustments', permission: 'inventory.adjust' },
             { name: 'Purchase Orders', href: '/backoffice/inventory/purchase-orders', match: '/backoffice/inventory/purchase-orders', permission: 'inventory.purchase-orders' },
             { name: 'Delivery Orders', href: '/backoffice/inventory/delivery-orders', match: '/backoffice/inventory/delivery-orders', permission: 'inventory.delivery-orders' },
             { name: 'Stock Assignment', href: '/backoffice/inventory/stock-assignments', match: '/backoffice/inventory/stock-assignments', permission: 'inventory.stock-assignments' },
@@ -215,6 +216,7 @@ const backLink = computed(() => {
     const path = currentPath.value;
     const links = [
         [/^\/backoffice\/reports\//, '/backoffice/dashboard', 'Back to dashboard'],
+        [/^\/backoffice\/inventory\/adjustments\/\d+$/, '/backoffice/inventory/adjustments', 'Back to stock adjustments'],
         [/^\/backoffice\/inventory\/products\/.+/, '/backoffice/inventory', 'Back to inventory'],
         [/^\/backoffice\/inventory\/purchase-orders\/.+/, '/backoffice/inventory/purchase-orders', 'Back to purchase orders'],
         [/^\/backoffice\/inventory\/suppliers\/.+/, '/backoffice/inventory/suppliers', 'Back to suppliers'],
@@ -263,6 +265,8 @@ const pageTitle = computed(() => {
         ['/backoffice/pos/sms-history', 'SMS History'],
         ['/backoffice/pos/settings', 'POS Devices'],
         ['/backoffice/pos/categories', 'POS Categories'],
+        ['/backoffice/inventory/adjustments/create', 'Stock Adjustment'],
+        ['/backoffice/inventory/adjustments', 'Stock Adjustments'],
         ['/backoffice/inventory/purchase-orders', 'Purchase Orders'],
         ['/backoffice/inventory/delivery-orders', 'Delivery Orders'],
         ['/backoffice/inventory/stock-assignments', 'Stock Assignment'],

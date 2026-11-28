@@ -21,6 +21,7 @@ use App\Models\HotelStayPayment;
 use App\Models\HotelStayPet;
 use App\Models\PayrollFiling;
 use App\Models\PosCashMovement;
+use App\Models\PosCategory;
 use App\Models\PosOpenOrder;
 use App\Models\PosSale;
 use App\Models\PosSaleItem;
@@ -78,10 +79,13 @@ class DashboardControllerTest extends TestCase
         $sanPedro = Branch::factory()->create(['name' => 'San Pedro']);
         $shift = PosShift::factory()->create(['branch_id' => $greenheights->id]);
         $sanPedroShift = PosShift::factory()->create(['branch_id' => $sanPedro->id]);
-        $grooming = Category::factory()->create(['name' => 'Grooming']);
-        $food = Category::factory()->create(['name' => 'Food']);
+        $services = PosCategory::factory()->create(['name' => 'Services']);
+        $retail = PosCategory::factory()->create(['name' => 'Retail']);
+        $grooming = Category::factory()->create(['name' => 'Grooming', 'pos_category_id' => $services->id]);
+        $nails = Category::factory()->create(['name' => 'Nails', 'pos_category_id' => $services->id]);
+        $food = Category::factory()->create(['name' => 'Food', 'pos_category_id' => $retail->id]);
         $fullGroom = CatalogItem::factory()->create(['name' => 'Full groom', 'category_id' => $grooming->id]);
-        $nailTrim = CatalogItem::factory()->create(['name' => 'Nail trim', 'category_id' => $grooming->id]);
+        $nailTrim = CatalogItem::factory()->create(['name' => 'Nail trim', 'category_id' => $nails->id]);
         $kibble = CatalogItem::factory()->create(['name' => 'Kibble', 'category_id' => $food->id]);
         $walkIn = CatalogItem::factory()->create(['name' => 'Walk-in extra']);
         $firstSale = PosSale::factory()->create([
@@ -153,7 +157,7 @@ class DashboardControllerTest extends TestCase
                 ->where('categoryTrend.label', 'Today')
                 ->has('categoryTrend.categories', 3)
                 ->has('categoryTrend.categories.0.points', 24)
-                ->where('categoryTrend.categories.0.name', 'Grooming')
+                ->where('categoryTrend.categories.0.name', 'Services')
                 ->where('categoryTrend.categories.0.transactions', 2)
                 ->where('categoryTrend.categories.0.total', '₱450.00')
                 ->where('categoryTrend.categories.0.points.10.label', '10 AM')
@@ -179,7 +183,7 @@ class DashboardControllerTest extends TestCase
                 ->where('categoryTrend.categories.0.items.1.total', '₱50.00')
                 ->where('categoryTrend.categories.0.items.1.branches.0.name', 'San Pedro')
                 ->where('categoryTrend.categories.0.items.1.branches.0.total', '₱50.00')
-                ->where('categoryTrend.categories.1.name', 'Food')
+                ->where('categoryTrend.categories.1.name', 'Retail')
                 ->where('categoryTrend.categories.1.transactions', 1)
                 ->where('categoryTrend.categories.1.total', '₱200.00')
                 ->where('categoryTrend.categories.2.name', 'Uncategorized')

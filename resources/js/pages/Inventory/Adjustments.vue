@@ -99,7 +99,7 @@ function quantityLines(lines) {
 }
 
 function showProducts() {
-    filters.get('/backoffice/inventory/adjustments', {
+    filters.get('/backoffice/inventory/adjustments/create', {
         preserveState: true,
         replace: true,
     });
@@ -137,7 +137,7 @@ function submit() {
                     Update on-hand quantities for every product, one brand, or one category.
                 </p>
             </div>
-            <Link class="text-sm font-medium" href="/backoffice/inventory">Back to inventory</Link>
+            <Link class="text-sm font-medium" href="/backoffice/inventory/adjustments">Adjustment history</Link>
         </div>
 
         <form class="flex flex-col gap-3 sm:flex-row sm:flex-wrap" @submit.prevent="showProducts">

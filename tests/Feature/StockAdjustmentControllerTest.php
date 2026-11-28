@@ -14,6 +14,7 @@ use App\Models\PosSaleItem;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\StockAdjustment;
+use App\Models\StockAdjustmentLine;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -25,6 +26,7 @@ class StockAdjustmentControllerTest extends TestCase
     public function test_guest_is_redirected_from_stock_adjustments(): void
     {
         $this->get('/backoffice/inventory/adjustments')->assertRedirect(route('login'));
+        $this->get('/backoffice/inventory/adjustments/create')->assertRedirect(route('login'));
         $this->post('/backoffice/inventory/adjustments')->assertRedirect(route('login'));
     }
 
@@ -51,7 +53,7 @@ class StockAdjustmentControllerTest extends TestCase
         ]);
 
         $this->actingAsEmployee()
-            ->get('/backoffice/inventory/adjustments?scope=brand&brand_id='.$brand->id.'&branch_id='.$branch->id)
+            ->get('/backoffice/inventory/adjustments/create?scope=brand&brand_id='.$brand->id.'&branch_id='.$branch->id)
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Inventory/Adjustments')
@@ -215,7 +217,7 @@ class StockAdjustmentControllerTest extends TestCase
         $toy = $this->product($branch, 'Rope toy', Brand::factory()->create(), null, 2, 30);
 
         $this->actingAsEmployee()
-            ->from('/backoffice/inventory/adjustments')
+            ->from('/backoffice/inventory/adjustments/create')
             ->post('/backoffice/inventory/adjustments', [
                 'branch_id' => $branch->id,
                 'scope' => 'brand',
@@ -226,7 +228,7 @@ class StockAdjustmentControllerTest extends TestCase
                     ['catalog_item_variant_id' => $toy->id, 'quantity' => 1],
                 ],
             ])
-            ->assertRedirect('/backoffice/inventory/adjustments')
+            ->assertRedirect('/backoffice/inventory/adjustments/create')
             ->assertSessionHasErrors([
                 'lines.1.catalog_item_variant_id' => 'Choose a product in this brand.',
             ]);
@@ -245,7 +247,7 @@ class StockAdjustmentControllerTest extends TestCase
         BranchInventory::query()->where('catalog_item_variant_id', $kibble->id)->update(['reserved' => 4]);
 
         $this->actingAsEmployee()
-            ->from('/backoffice/inventory/adjustments')
+            ->from('/backoffice/inventory/adjustments/create')
             ->post('/backoffice/inventory/adjustments', [
                 'branch_id' => $branch->id,
                 'scope' => 'all',
@@ -254,7 +256,7 @@ class StockAdjustmentControllerTest extends TestCase
                     ['catalog_item_variant_id' => $kibble->id, 'quantity' => 2],
                 ],
             ])
-            ->assertRedirect('/backoffice/inventory/adjustments')
+            ->assertRedirect('/backoffice/inventory/adjustments/create')
             ->assertSessionHasErrors([
                 'lines.0.quantity' => '4 units are reserved for open orders. The quantity cannot go below that.',
             ]);
@@ -271,7 +273,7 @@ class StockAdjustmentControllerTest extends TestCase
         $kibble = $this->product($branch, 'Organic kibble', null, null, 10, null);
 
         $this->actingAsEmployee()
-            ->from('/backoffice/inventory/adjustments')
+            ->from('/backoffice/inventory/adjustments/create')
             ->post('/backoffice/inventory/adjustments', [
                 'branch_id' => $branch->id,
                 'scope' => 'all',
@@ -280,7 +282,7 @@ class StockAdjustmentControllerTest extends TestCase
                     ['catalog_item_variant_id' => $kibble->id, 'quantity' => 8],
                 ],
             ])
-            ->assertRedirect('/backoffice/inventory/adjustments')
+            ->assertRedirect('/backoffice/inventory/adjustments/create')
             ->assertSessionHasErrors([
                 'lines.0.quantity' => 'Set a retail price before recording Organic kibble as a sale.',
             ]);
@@ -298,7 +300,7 @@ class StockAdjustmentControllerTest extends TestCase
         $kibble = $this->product($branch, 'Organic kibble', null, null, 10, 80);
 
         $this->actingAsEmployee()
-            ->from('/backoffice/inventory/adjustments')
+            ->from('/backoffice/inventory/adjustments/create')
             ->post('/backoffice/inventory/adjustments', [
                 'branch_id' => $branch->id,
                 'scope' => 'all',
@@ -307,24 +309,83 @@ class StockAdjustmentControllerTest extends TestCase
                     ['catalog_item_variant_id' => $kibble->id, 'quantity' => 10],
                 ],
             ])
-            ->assertRedirect('/backoffice/inventory/adjustments')
+            ->assertRedirect('/backoffice/inventory/adjustments/create')
             ->assertSessionHasErrors(['lines' => 'Change at least one quantity.']);
     }
 
     public function test_adjustment_requires_a_location_and_a_scope_choice(): void
     {
         $this->actingAsEmployee()
-            ->from('/backoffice/inventory/adjustments')
+            ->from('/backoffice/inventory/adjustments/create')
             ->post('/backoffice/inventory/adjustments', [
                 'record_as_sale' => false,
                 'lines' => [],
             ])
-            ->assertRedirect('/backoffice/inventory/adjustments')
+            ->assertRedirect('/backoffice/inventory/adjustments/create')
             ->assertSessionHasErrors([
                 'branch_id' => 'Choose a location.',
                 'scope' => 'Choose all products, a brand, or a category.',
                 'lines' => 'Change at least one quantity.',
             ]);
+    }
+
+    public function test_history_lists_the_newest_adjustment_first(): void
+    {
+        $this->travelTo('2026-11-28 15:04:00');
+        $branch = Branch::factory()->create(['name' => 'Makati Branch']);
+        $brand = Brand::factory()->create(['name' => 'Pluf']);
+        $kibble = $this->product($branch, 'Organic kibble', $brand, null, 10, 120);
+        StockAdjustment::factory()->create([
+            'branch_id' => $branch->id,
+            'scope' => 'all',
+            'recorded_by_name' => 'Earlier Staff',
+            'recorded_by_employee_number' => '',
+            'created_at' => now()->subDay(),
+        ]);
+        $latest = StockAdjustment::factory()->create([
+            'branch_id' => $branch->id,
+            'scope' => 'brand',
+            'brand_id' => $brand->id,
+            'record_as_sale' => false,
+            'recorded_by_name' => 'Ana Cruz',
+            'recorded_by_employee_number' => '10001',
+        ]);
+        StockAdjustmentLine::factory()->create([
+            'stock_adjustment_id' => $latest->id,
+            'catalog_item_variant_id' => $kibble->id,
+            'previous_quantity' => 10,
+            'quantity' => 8,
+            'record_as_sale' => false,
+        ]);
+
+        $this->actingAsEmployee()
+            ->get('/backoffice/inventory/adjustments')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Inventory/AdjustmentHistory')
+                ->has('adjustments.data', 2)
+                ->where('adjustments.data.0.when', 'Nov 28, 2026 3:04 PM')
+                ->where('adjustments.data.0.branch', 'Makati Branch')
+                ->where('adjustments.data.0.scope', 'Pluf')
+                ->where('adjustments.data.0.lines', 1)
+                ->where('adjustments.data.0.recorded_by', 'Ana Cruz · 10001')
+                ->where('adjustments.data.0.sale', 'Quantity only')
+                ->where('adjustments.data.1.recorded_by', 'Earlier Staff')
+                ->where('adjustments.data.1.scope', 'All products'));
+
+        $this->actingAsEmployee()
+            ->get('/backoffice/inventory/adjustments/'.$latest->id)
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Inventory/AdjustmentDetail')
+                ->where('adjustment.branch', 'Makati Branch')
+                ->where('adjustment.scope', 'Pluf')
+                ->has('adjustment.lines', 1)
+                ->where('adjustment.lines.0.product', 'Organic kibble')
+                ->where('adjustment.lines.0.variant', '')
+                ->where('adjustment.lines.0.previous', 10)
+                ->where('adjustment.lines.0.quantity', 8)
+                ->where('adjustment.lines.0.change', -2));
     }
 
     private function product(Branch $branch, string $name, ?Brand $brand, ?Category $category, int $quantity, ?float $price): CatalogItemVariant
