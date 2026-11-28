@@ -242,7 +242,7 @@ function submitConvert() {
     <Head title="Inventory" />
 
     <div class="mx-auto flex w-full max-w-6xl flex-col gap-6">
-        <section class="grid gap-4 sm:grid-cols-2" aria-label="Inventory totals">
+        <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Inventory totals">
             <article class="flex flex-col gap-3 rounded-2xl border border-mist bg-white p-5 dark:border-white/10 dark:bg-white/5">
                 <p class="text-sm text-ink/60 dark:text-foam/60">Total stock</p>
                 <p class="text-3xl font-medium">{{ summary.quantity }}</p>
@@ -252,6 +252,16 @@ function submitConvert() {
                 <p class="text-sm text-ink/60 dark:text-foam/60">Inventory value</p>
                 <p class="text-3xl font-medium">{{ summary.value }}</p>
                 <p class="text-sm text-ink/55 dark:text-foam/50">At latest purchase price</p>
+            </article>
+            <article class="flex flex-col gap-3 rounded-2xl border border-mist bg-white p-5 dark:border-white/10 dark:bg-white/5">
+                <p class="text-sm text-ink/60 dark:text-foam/60">Retail value</p>
+                <p class="text-3xl font-medium">{{ summary.retail_value }}</p>
+                <p class="text-sm text-ink/55 dark:text-foam/50">At the current selling price</p>
+            </article>
+            <article class="flex flex-col gap-3 rounded-2xl border border-mist bg-white p-5 dark:border-white/10 dark:bg-white/5">
+                <p class="text-sm text-ink/60 dark:text-foam/60">Potential profit</p>
+                <p class="text-3xl font-medium">{{ summary.potential_profit }}</p>
+                <p class="text-sm text-ink/55 dark:text-foam/50">Selling price minus purchase price</p>
             </article>
         </section>
 

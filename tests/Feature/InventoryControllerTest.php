@@ -79,7 +79,9 @@ class InventoryControllerTest extends TestCase
             ->where('rows.0.markup', '50%')
             ->where('rows.0.can_move', true)
             ->where('summary.quantity', 15)
-            ->where('summary.value', '₱1,200.00'));
+            ->where('summary.value', '₱1,200.00')
+            ->where('summary.retail_value', '₱1,800.00')
+            ->where('summary.potential_profit', '₱600.00'));
     }
 
     public function test_unassigned_stock_is_shown_on_the_same_product_row(): void
@@ -113,7 +115,9 @@ class InventoryControllerTest extends TestCase
             ->where('rows.0.locations.1.quantity', 6)
             ->where('rows.0.locations.1.price', '₱50.00')
             ->where('summary.quantity', 10)
-            ->where('summary.value', '₱300.00'));
+            ->where('summary.value', '₱300.00')
+            ->where('summary.retail_value', '₱500.00')
+            ->where('summary.potential_profit', '₱200.00'));
     }
 
     public function test_inventory_keeps_stock_for_the_selected_category(): void

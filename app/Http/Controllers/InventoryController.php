@@ -33,6 +33,8 @@ class InventoryController extends Controller
         $rows = $this->stockRows($filters, $inventoryCosts);
         $totalQuantity = (int) $rows->sum('total_quantity');
         $totalValue = (float) $rows->sum('value_amount');
+        $retailValue = (float) $rows->sum('retail_value_amount');
+        $potentialProfit = (float) $rows->sum('profit_amount');
 
         return Inertia::render('Inventory/Index', [
             'rows' => $rows->map(fn (array $row): array => [
@@ -52,6 +54,8 @@ class InventoryController extends Controller
             'summary' => [
                 'quantity' => $totalQuantity,
                 'value' => Peso::format($totalValue),
+                'retail_value' => Peso::format($retailValue),
+                'potential_profit' => Peso::format($potentialProfit),
             ],
             'branches' => Branch::query()->operational()->orderBy('name')->orderBy('id')->get(['id', 'name']),
             'categories' => Category::query()->orderBy('name')->pluck('name')->all(),
@@ -496,7 +500,9 @@ class InventoryController extends Controller
      *     retail_price: string,
      *     markup: string,
      *     can_move: bool,
-     *     value_amount: float
+     *     value_amount: float,
+     *     retail_value_amount: float,
+     *     profit_amount: float
      * }>
      */
     private function productRows(Collection $inventories, Collection $unassigned, InventoryCosts $inventoryCosts): Collection
@@ -562,7 +568,8 @@ class InventoryController extends Controller
                     ->all();
                 $totalQuantity = (int) collect($locations)->sum('quantity');
                 $purchasePrice = $costs[$variantId] ?? null;
-                $retailPrice = $entry['variant']?->price;
+                $retailPrice = $entry['variant']?->price === null ? null : (float) $entry['variant']->price;
+                $retailValue = $retailPrice === null ? 0.0 : $retailPrice * $totalQuantity;
 
                 return [
                     'id' => $variantId,
@@ -580,6 +587,10 @@ class InventoryController extends Controller
                     'markup' => $this->formatMarkup($purchasePrice, $retailPrice),
                     'can_move' => collect($locations)->contains(fn (array $location): bool => $location['branch_id'] !== null && $location['quantity'] > 0),
                     'value_amount' => $purchasePrice === null ? 0.0 : $purchasePrice * $totalQuantity,
+                    'retail_value_amount' => $retailValue,
+                    'profit_amount' => $purchasePrice === null || $retailPrice === null
+                        ? 0.0
+                        : ($retailPrice - $purchasePrice) * $totalQuantity,
                 ];
             })
             ->sortBy(fn (array $row): array => [$row['product'] ?? '', $row['variant'] ?? '', $row['id']])
