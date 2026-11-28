@@ -154,17 +154,24 @@ class InventoryProductReport
             ->values()
             ->all();
 
+        $product = [
+            'id' => $variant->id,
+            'name' => $variant->catalogItem?->name,
+            'variant' => $variant->name,
+            'sku' => $variant->sku,
+            'barcode' => $variant->barcode,
+            'purchase_price' => $purchasePrice === null ? '—' : Peso::format($purchasePrice),
+            'retail_price' => Peso::format($variant->price),
+            'markup' => $this->formatMarkup($purchasePrice, $variant->price),
+            'can_manage_initial_cost' => EmployeeSession::isAdministrator(),
+        ];
+
+        if ($product['can_manage_initial_cost']) {
+            $product['initial_cost'] = $variant->initial_cost === null ? '—' : Peso::format($variant->initial_cost);
+        }
+
         return [
-            'product' => [
-                'id' => $variant->id,
-                'name' => $variant->catalogItem?->name,
-                'variant' => $variant->name,
-                'sku' => $variant->sku,
-                'barcode' => $variant->barcode,
-                'purchase_price' => $purchasePrice === null ? '—' : Peso::format($purchasePrice),
-                'retail_price' => Peso::format($variant->price),
-                'markup' => $this->formatMarkup($purchasePrice, $variant->price),
-            ],
+            'product' => $product,
             'summary' => [
                 'on_hand' => $onHand,
                 'value' => Peso::format($purchasePrice === null ? 0 : $purchasePrice * $onHand),

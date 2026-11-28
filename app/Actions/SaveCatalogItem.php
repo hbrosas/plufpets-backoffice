@@ -8,6 +8,7 @@ use App\Models\CatalogItemModifierOptionPrice;
 use App\Models\CatalogItemVariant;
 use App\Models\Category;
 use App\Models\Modifier;
+use App\Support\EmployeeSession;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -68,7 +69,7 @@ class SaveCatalogItem
     }
 
     /**
-     * @param  list<array{id?: int|null, name: string, sku: string|null, barcode: string|null, price: mixed, is_active: bool, image?: UploadedFile|null, remove_image?: bool, branch_prices?: list<array{branch_id: int, price: mixed}>}>  $variants
+     * @param  list<array{id?: int|null, name: string, sku: string|null, barcode: string|null, price: mixed, initial_cost?: mixed, is_active: bool, image?: UploadedFile|null, remove_image?: bool, branch_prices?: list<array{branch_id: int, price: mixed}>}>  $variants
      */
     private function syncVariants(CatalogItem $item, array $variants, bool $hasBranchPricing): void
     {
@@ -81,13 +82,19 @@ class SaveCatalogItem
 
             $record ??= new CatalogItemVariant(['catalog_item_id' => $item->id]);
 
-            $record->fill([
+            $attributes = [
                 'name' => $variant['name'],
                 'sku' => $variant['sku'] ?? null,
                 'barcode' => $variant['barcode'] ?? null,
                 'price' => $variant['price'],
                 'is_active' => $variant['is_active'],
-            ]);
+            ];
+
+            if (array_key_exists('initial_cost', $variant) && EmployeeSession::isAdministrator()) {
+                $attributes['initial_cost'] = $variant['initial_cost'];
+            }
+
+            $record->fill($attributes);
             $record->save();
             $this->syncVariantImage($record, $variant);
             $this->syncBranchPrices($record, $hasBranchPricing, $variant['branch_prices'] ?? []);

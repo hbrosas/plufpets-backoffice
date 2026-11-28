@@ -68,6 +68,29 @@ class ReportControllerTest extends TestCase
                 ->where('sales.summary.refunds', '₱999.00'));
     }
 
+    public function test_inventory_report_values_stock_at_the_initial_cost(): void
+    {
+        $branch = Branch::factory()->create(['name' => 'Makati']);
+        $variant = CatalogItemVariant::factory()->create([
+            'catalog_item_id' => CatalogItem::factory()->create(['name' => 'Organic kibble'])->id,
+            'name' => 'Default',
+            'price' => 120,
+            'initial_cost' => 40,
+        ]);
+        BranchInventory::factory()->create([
+            'branch_id' => $branch->id,
+            'catalog_item_variant_id' => $variant->id,
+            'quantity' => 2,
+        ]);
+
+        $this->actingAsEmployee($this->employeeWith(['inventory.view']))
+            ->get('/backoffice/reports/inventory')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('inventory.value', '₱80.00')
+                ->where('inventory.items.0.value', '₱80.00'));
+    }
+
     public function test_sales_report_counts_services_and_ranks_products_by_quantity(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-06-15 04:00:00', 'UTC'));

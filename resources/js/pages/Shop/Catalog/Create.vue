@@ -28,6 +28,10 @@ defineProps({
         type: Array,
         default: () => [],
     },
+    canManageInitialCost: {
+        type: Boolean,
+        default: false,
+    },
 });
 </script>
 
@@ -40,6 +44,7 @@ defineProps({
             :branches="branches"
             :categories="categories"
             :modifiers="modifiers"
+            :can-manage-initial-cost="canManageInitialCost"
             :types="types"
             submit-url="/backoffice/shop/catalog"
         />

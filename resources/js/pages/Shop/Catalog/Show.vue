@@ -15,6 +15,10 @@ defineProps({
         type: Array,
         required: true,
     },
+    canManageInitialCost: {
+        type: Boolean,
+        default: false,
+    },
 });
 
 function duplicateItem(catalogItem) {
@@ -76,12 +80,13 @@ function duplicateItem(catalogItem) {
                                 <th class="py-3 pr-4 font-medium">Name</th>
                                 <th class="py-3 pr-4 font-medium">SKU</th>
                                 <th class="py-3 pr-4 font-medium">Barcode</th>
-                                <th class="py-3 font-medium">Retail price</th>
+                                <th class="py-3 pr-4 font-medium">Retail price</th>
+                                <th v-if="canManageInitialCost" class="py-3 font-medium">Initial cost</th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr v-if="catalogItem.variants.length === 0">
-                                <td class="py-8 text-ink/60 dark:text-foam/60" colspan="5">No variants.</td>
+                                <td class="py-8 text-ink/60 dark:text-foam/60" :colspan="canManageInitialCost ? 6 : 5">No variants.</td>
                             </tr>
                             <tr
                                 v-for="variant in catalogItem.variants"
@@ -100,7 +105,8 @@ function duplicateItem(catalogItem) {
                                 <td class="py-3 pr-4">{{ variant.name }}</td>
                                 <td class="py-3 pr-4">{{ variant.sku || '—' }}</td>
                                 <td class="py-3 pr-4">{{ variant.barcode || '—' }}</td>
-                                <td class="py-3">{{ variant.price }}</td>
+                                <td class="py-3 pr-4">{{ variant.price }}</td>
+                                <td v-if="canManageInitialCost" class="py-3">{{ variant.initial_cost }}</td>
                             </tr>
                         </tbody>
                     </table>

@@ -10,11 +10,13 @@ use App\Models\CatalogItem;
 use App\Models\CatalogItemModifierOptionPrice;
 use App\Models\CatalogItemVariant;
 use App\Models\Category;
+use App\Models\Employee;
 use App\Models\Modifier;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\PurchaseOrderReceipt;
 use App\Models\PurchaseOrderReceiptItem;
+use App\Models\Role;
 use App\Models\StockConversion;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -1022,5 +1024,159 @@ class CatalogItemControllerTest extends TestCase
         $response = $this->actingAsEmployee()->get("/backoffice/shop/catalog/{$item->id}/supplies/conversion-{$conversion->id}/labels");
 
         $response->assertNotFound();
+    }
+
+    public function test_administrator_can_save_and_see_an_initial_cost(): void
+    {
+        $admin = $this->administrator();
+        $item = CatalogItem::factory()->create(['name' => 'Organic kibble']);
+        $variant = CatalogItemVariant::factory()->for($item)->create([
+            'name' => 'Default',
+            'price' => '120.00',
+        ]);
+
+        $this->actingAsEmployee($admin)
+            ->put("/backoffice/shop/catalog/{$item->id}", $this->productPayload($variant, [
+                'initial_cost' => '40.00',
+            ]))
+            ->assertRedirect(route('shop.catalog.index'));
+
+        $this->assertSame('40.00', $variant->refresh()->initial_cost);
+
+        $this->actingAsEmployee($admin)
+            ->get("/backoffice/shop/catalog/{$item->id}/edit")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('canManageInitialCost', true)
+                ->where('catalogItem.variants.0.initial_cost', '40.00'));
+
+        $this->actingAsEmployee($admin)
+            ->get("/backoffice/shop/catalog/{$item->id}")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('canManageInitialCost', true)
+                ->where('catalogItem.variants.0.initial_cost', '₱40.00'));
+    }
+
+    public function test_staff_cannot_see_or_change_an_initial_cost(): void
+    {
+        $item = CatalogItem::factory()->create(['name' => 'Organic kibble']);
+        $variant = CatalogItemVariant::factory()->for($item)->create([
+            'name' => 'Default',
+            'price' => '120.00',
+            'initial_cost' => '40.00',
+        ]);
+        $editor = $this->catalogEditor();
+
+        $this->actingAsEmployee($editor)
+            ->get("/backoffice/shop/catalog/{$item->id}/edit")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('canManageInitialCost', false)
+                ->missing('catalogItem.variants.0.initial_cost'));
+
+        $this->actingAsEmployee($editor)
+            ->get("/backoffice/shop/catalog/{$item->id}")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('canManageInitialCost', false)
+                ->missing('catalogItem.variants.0.initial_cost'));
+
+        $this->actingAsEmployee($editor)
+            ->from("/backoffice/shop/catalog/{$item->id}/edit")
+            ->put("/backoffice/shop/catalog/{$item->id}", $this->productPayload($variant, [
+                'initial_cost' => '15.00',
+            ]))
+            ->assertRedirect("/backoffice/shop/catalog/{$item->id}/edit")
+            ->assertSessionHasErrors([
+                'variants.0.initial_cost' => 'Only an administrator can set the initial cost.',
+            ]);
+
+        $this->assertSame('40.00', $variant->refresh()->initial_cost);
+
+        $this->actingAsEmployee($editor)
+            ->put("/backoffice/shop/catalog/{$item->id}", $this->productPayload($variant, [
+                'price' => '130.00',
+            ]))
+            ->assertRedirect(route('shop.catalog.index'));
+
+        $variant->refresh();
+        $this->assertSame('130.00', $variant->price);
+        $this->assertSame('40.00', $variant->initial_cost);
+    }
+
+    public function test_administrator_can_clear_an_initial_cost(): void
+    {
+        $item = CatalogItem::factory()->create(['name' => 'Organic kibble']);
+        $variant = CatalogItemVariant::factory()->for($item)->create([
+            'name' => 'Default',
+            'price' => '120.00',
+            'initial_cost' => '40.00',
+        ]);
+
+        $this->actingAsEmployee($this->administrator())
+            ->put("/backoffice/shop/catalog/{$item->id}", $this->productPayload($variant, [
+                'initial_cost' => '',
+            ]))
+            ->assertRedirect(route('shop.catalog.index'));
+
+        $this->assertNull($variant->refresh()->initial_cost);
+    }
+
+    public function test_negative_initial_cost_is_rejected(): void
+    {
+        $item = CatalogItem::factory()->create(['name' => 'Organic kibble']);
+        $variant = CatalogItemVariant::factory()->for($item)->create([
+            'name' => 'Default',
+            'price' => '120.00',
+        ]);
+
+        $this->actingAsEmployee($this->administrator())
+            ->from("/backoffice/shop/catalog/{$item->id}/edit")
+            ->put("/backoffice/shop/catalog/{$item->id}", $this->productPayload($variant, [
+                'initial_cost' => '-1',
+            ]))
+            ->assertRedirect("/backoffice/shop/catalog/{$item->id}/edit")
+            ->assertSessionHasErrors([
+                'variants.0.initial_cost' => 'Enter an initial cost of zero or more.',
+            ]);
+
+        $this->assertNull($variant->refresh()->initial_cost);
+    }
+
+    /**
+     * @param  array<string, mixed>  $variant
+     * @return array<string, mixed>
+     */
+    private function productPayload(CatalogItemVariant $variant, array $variantOverrides = []): array
+    {
+        return [
+            'type' => CatalogItemType::Product->value,
+            'name' => 'Organic kibble',
+            'category_name' => 'Food',
+            'is_active' => true,
+            'variants' => [
+                array_merge([
+                    'id' => $variant->id,
+                    'name' => 'Default',
+                    'price' => '120.00',
+                    'is_active' => true,
+                ], $variantOverrides),
+            ],
+        ];
+    }
+
+    private function administrator(): Employee
+    {
+        return Employee::factory()->create([
+            'role_id' => Role::query()->where('name', 'Administrator')->firstOrFail()->id,
+        ]);
+    }
+
+    private function catalogEditor(): Employee
+    {
+        $role = Role::factory()->withPermissions(['shop.catalog'])->create();
+
+        return Employee::factory()->create(['role_id' => $role->id]);
     }
 }

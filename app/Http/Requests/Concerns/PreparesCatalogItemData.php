@@ -32,6 +32,11 @@ trait PreparesCatalogItemData
                 })->all(),
             ];
 
+            if (array_key_exists('initial_cost', $row)) {
+                $cost = $row['initial_cost'];
+                $prepared['initial_cost'] = $cost === '' || $cost === null ? null : $cost;
+            }
+
             if (filled($row['id'] ?? null)) {
                 $prepared['id'] = $row['id'];
             }

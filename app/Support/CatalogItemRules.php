@@ -66,6 +66,9 @@ class CatalogItemRules
                 ),
             ],
             'variants.*.price' => ['nullable', 'numeric', 'min:0', 'decimal:0,2', 'max:999999.99'],
+            'variants.*.initial_cost' => EmployeeSession::isAdministrator()
+                ? ['nullable', 'numeric', 'min:0', 'decimal:0,2', 'max:999999.99']
+                : ['missing'],
             'variants.*.image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'variants.*.remove_image' => ['sometimes', 'boolean'],
             'variants.*.is_active' => ['required', 'boolean'],
@@ -97,6 +100,11 @@ class CatalogItemRules
             'variants.min' => 'Add at least one variant.',
             'variants.*.name.required' => 'Enter a variant name.',
             'variants.*.price.numeric' => 'Enter a variant price.',
+            'variants.*.initial_cost.numeric' => 'Enter an initial cost.',
+            'variants.*.initial_cost.min' => 'Enter an initial cost of zero or more.',
+            'variants.*.initial_cost.decimal' => 'Enter an initial cost with up to two decimal places.',
+            'variants.*.initial_cost.max' => 'Enter an initial cost of 999999.99 or less.',
+            'variants.*.initial_cost.missing' => 'Only an administrator can set the initial cost.',
             'variant_name.required' => 'Enter a variant name.',
             'price.required' => 'Enter a variant price.',
             'variants.*.barcode.unique' => 'That barcode is already used.',

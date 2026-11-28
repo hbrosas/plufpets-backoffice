@@ -17,6 +17,7 @@ use App\Models\Modifier;
 use App\Models\Printer;
 use App\Support\BarcodeSvg;
 use App\Support\CatalogItemSupplies;
+use App\Support\EmployeeSession;
 use App\Support\Peso;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -147,6 +148,7 @@ class CatalogItemController extends Controller
         $catalogItem->load(['category:id,name', 'brand:id,name', 'variants']);
 
         return Inertia::render('Shop/Catalog/Show', [
+            'canManageInitialCost' => $this->canManageInitialCost(),
             'catalogItem' => [
                 'id' => $catalogItem->id,
                 'type' => $catalogItem->type->value,
@@ -157,14 +159,22 @@ class CatalogItemController extends Controller
                 'brand' => $catalogItem->brand?->name,
                 'badge' => $catalogItem->badge,
                 'is_active' => $catalogItem->is_active,
-                'variants' => $catalogItem->variants->map(fn ($variant): array => [
-                    'id' => $variant->id,
-                    'name' => $variant->name,
-                    'sku' => $variant->sku,
-                    'barcode' => $variant->barcode,
-                    'image_url' => $variant->imageUrl(),
-                    'price' => Peso::format($variant->price),
-                ])->all(),
+                'variants' => $catalogItem->variants->map(function ($variant): array {
+                    $row = [
+                        'id' => $variant->id,
+                        'name' => $variant->name,
+                        'sku' => $variant->sku,
+                        'barcode' => $variant->barcode,
+                        'image_url' => $variant->imageUrl(),
+                        'price' => Peso::format($variant->price),
+                    ];
+
+                    if ($this->canManageInitialCost()) {
+                        $row['initial_cost'] = $variant->initial_cost === null ? '—' : Peso::format($variant->initial_cost);
+                    }
+
+                    return $row;
+                })->all(),
             ],
             'supplies' => $supplies->list($catalogItem)->all(),
         ]);
@@ -247,19 +257,27 @@ class CatalogItemController extends Controller
                         'price' => $branchPrice->price,
                     ])->all(),
                 ])->all(),
-                'variants' => $catalogItem->variants->map(fn ($variant): array => [
-                    'id' => $variant->id,
-                    'name' => $variant->name,
-                    'sku' => $variant->sku ?? '',
-                    'barcode' => $variant->barcode ?? '',
-                    'image_url' => $variant->imageUrl(),
-                    'price' => $variant->price,
-                    'is_active' => $variant->is_active,
-                    'branch_prices' => $variant->branchPrices->map(fn ($price): array => [
-                        'branch_id' => $price->branch_id,
-                        'price' => $price->price,
-                    ])->all(),
-                ])->all(),
+                'variants' => $catalogItem->variants->map(function ($variant): array {
+                    $row = [
+                        'id' => $variant->id,
+                        'name' => $variant->name,
+                        'sku' => $variant->sku ?? '',
+                        'barcode' => $variant->barcode ?? '',
+                        'image_url' => $variant->imageUrl(),
+                        'price' => $variant->price,
+                        'is_active' => $variant->is_active,
+                        'branch_prices' => $variant->branchPrices->map(fn ($price): array => [
+                            'branch_id' => $price->branch_id,
+                            'price' => $price->price,
+                        ])->all(),
+                    ];
+
+                    if ($this->canManageInitialCost()) {
+                        $row['initial_cost'] = $variant->initial_cost;
+                    }
+
+                    return $row;
+                })->all(),
             ],
         ]);
     }
@@ -290,12 +308,18 @@ class CatalogItemController extends Controller
             ->with('status', 'Catalog item deleted.');
     }
 
+    private function canManageInitialCost(): bool
+    {
+        return EmployeeSession::isAdministrator();
+    }
+
     /**
-     * @return array{types: list<array{value: string, label: string}>, categories: list<string>, brands: list<string>, branches: list<array{id: int, name: string}>, modifiers: list<array{id: int, name: string, options: list<string>, is_active: bool}>}
+     * @return array{types: list<array{value: string, label: string}>, categories: list<string>, brands: list<string>, branches: list<array{id: int, name: string}>, modifiers: list<array{id: int, name: string, options: list<string>, is_active: bool}>, canManageInitialCost: bool}
      */
     private function formOptions(): array
     {
         return [
+            'canManageInitialCost' => $this->canManageInitialCost(),
             'types' => $this->typeOptions(),
             'categories' => Category::query()->orderBy('name')->pluck('name')->all(),
             'brands' => Brand::query()->orderBy('name')->pluck('name')->all(),

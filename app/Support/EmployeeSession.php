@@ -48,6 +48,13 @@ class EmployeeSession
         return in_array($permission, $employee['permissions'], true);
     }
 
+    public static function isAdministrator(): bool
+    {
+        $employee = self::current();
+
+        return $employee !== null && $employee['role'] === 'Administrator';
+    }
+
     /**
      * @return array{id: int|null, employee_number: string, name: string, role: string|null, permissions: array<int, string>, has_record: bool}|null
      */

@@ -538,11 +538,25 @@ class PeriodReports
      */
     private function latestCosts(): Collection
     {
-        return PurchaseOrderItem::query()
-            ->orderByDesc('id')
-            ->get(['catalog_item_variant_id', 'unit_cost'])
-            ->unique('catalog_item_variant_id')
-            ->mapWithKeys(fn (PurchaseOrderItem $item): array => [$item->catalog_item_variant_id => (float) $item->unit_cost]);
+        $variantIds = PurchaseOrderItem::query()
+            ->distinct()
+            ->pluck('catalog_item_variant_id')
+            ->merge(
+                StockConversion::query()
+                    ->whereNotNull('unit_cost')
+                    ->distinct()
+                    ->pluck('to_catalog_item_variant_id'),
+            )
+            ->merge(
+                CatalogItemVariant::query()
+                    ->whereNotNull('initial_cost')
+                    ->pluck('id'),
+            )
+            ->unique()
+            ->values()
+            ->all();
+
+        return collect((new InventoryCosts)->latestUnitCosts($variantIds));
     }
 
     /**

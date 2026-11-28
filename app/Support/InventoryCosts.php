@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\CatalogItemVariant;
 use App\Models\PurchaseOrderItem;
 use App\Models\StockConversion;
 
@@ -34,6 +35,12 @@ class InventoryCosts
             ->unique('to_catalog_item_variant_id')
             ->keyBy('to_catalog_item_variant_id');
 
+        $initialCosts = CatalogItemVariant::query()
+            ->whereIn('id', $variantIds)
+            ->whereNotNull('initial_cost')
+            ->get(['id', 'initial_cost'])
+            ->mapWithKeys(fn (CatalogItemVariant $variant): array => [$variant->id => (float) $variant->initial_cost]);
+
         $costs = [];
 
         foreach ($variantIds as $variantId) {
@@ -41,6 +48,10 @@ class InventoryCosts
             $conversion = $conversions->get($variantId);
 
             if ($purchase === null && $conversion === null) {
+                if ($initialCosts->has($variantId)) {
+                    $costs[$variantId] = $initialCosts->get($variantId);
+                }
+
                 continue;
             }
 

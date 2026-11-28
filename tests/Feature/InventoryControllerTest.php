@@ -9,6 +9,7 @@ use App\Models\Brand;
 use App\Models\CatalogItem;
 use App\Models\CatalogItemVariant;
 use App\Models\Category;
+use App\Models\Employee;
 use App\Models\PaymentMethod;
 use App\Models\PosSale;
 use App\Models\PosShift;
@@ -16,6 +17,7 @@ use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\PurchaseOrderReceipt;
 use App\Models\PurchaseOrderReceiptItem;
+use App\Models\Role;
 use App\Models\StockConversion;
 use App\Support\XlsxSheet;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -500,6 +502,70 @@ class InventoryControllerTest extends TestCase
             ->get('/backoffice/inventory/export?format=pdf&sheet=profit')
             ->assertRedirect('/backoffice/inventory')
             ->assertSessionHasErrors(['sheet' => 'Choose profit pricing or a stock count.']);
+    }
+
+    public function test_initial_cost_is_the_purchase_price_until_a_purchase_order_exists(): void
+    {
+        $branch = Branch::factory()->create();
+        $variant = CatalogItemVariant::factory()->create([
+            'price' => 120,
+            'initial_cost' => 40,
+        ]);
+        BranchInventory::factory()->create([
+            'branch_id' => $branch->id,
+            'catalog_item_variant_id' => $variant->id,
+            'quantity' => 2,
+        ]);
+
+        $this->actingAsEmployee()
+            ->get('/backoffice/inventory')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('rows.0.purchase_price', '₱40.00')
+                ->where('rows.0.purchase_price_amount', 40)
+                ->where('summary.value', '₱80.00'));
+
+        PurchaseOrderItem::factory()->create([
+            'catalog_item_variant_id' => $variant->id,
+            'unit_cost' => 80,
+        ]);
+
+        $this->actingAsEmployee()
+            ->get('/backoffice/inventory')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('rows.0.purchase_price', '₱80.00')
+                ->where('summary.value', '₱160.00'));
+    }
+
+    public function test_only_an_administrator_sees_the_initial_cost_on_a_product(): void
+    {
+        $variant = CatalogItemVariant::factory()->create([
+            'price' => 120,
+            'initial_cost' => 40,
+        ]);
+        $viewer = Employee::factory()->create([
+            'role_id' => Role::factory()->withPermissions(['inventory.view'])->create()->id,
+        ]);
+        $admin = Employee::factory()->create([
+            'role_id' => Role::query()->where('name', 'Administrator')->firstOrFail()->id,
+        ]);
+
+        $this->actingAsEmployee($viewer)
+            ->get("/backoffice/inventory/products/{$variant->id}")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('product.purchase_price', '₱40.00')
+                ->where('product.can_manage_initial_cost', false)
+                ->missing('product.initial_cost'));
+
+        $this->actingAsEmployee($admin)
+            ->get("/backoffice/inventory/products/{$variant->id}")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('product.purchase_price', '₱40.00')
+                ->where('product.can_manage_initial_cost', true)
+                ->where('product.initial_cost', '₱40.00'));
     }
 
     /**

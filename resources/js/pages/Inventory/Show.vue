@@ -101,6 +101,10 @@ const stats = computed(() => [
                         <dt class="text-ink/50 dark:text-foam/50">Purchase price</dt>
                         <dd class="font-medium">{{ product.purchase_price }}</dd>
                     </div>
+                    <div v-if="product.can_manage_initial_cost" class="flex flex-col gap-1">
+                        <dt class="text-ink/50 dark:text-foam/50">Initial cost</dt>
+                        <dd class="font-medium">{{ product.initial_cost }}</dd>
+                    </div>
                     <div class="flex flex-col gap-1">
                         <dt class="text-ink/50 dark:text-foam/50">Retail price</dt>
                         <dd class="font-medium">{{ product.retail_price }}</dd>

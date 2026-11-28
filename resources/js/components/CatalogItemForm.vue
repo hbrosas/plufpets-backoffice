@@ -37,6 +37,10 @@ const props = defineProps({
         type: String,
         default: 'post',
     },
+    canManageInitialCost: {
+        type: Boolean,
+        default: false,
+    },
 });
 
 function emptyBranchPrices(existing = []) {
@@ -48,7 +52,15 @@ function emptyBranchPrices(existing = []) {
     }));
 }
 
-const emptyVariant = () => ({
+function withInitialCost(row, variant = null) {
+    if (props.canManageInitialCost) {
+        row.initial_cost = variant?.initial_cost ?? '';
+    }
+
+    return row;
+}
+
+const emptyVariant = () => withInitialCost({
     name: 'Default',
     sku: '',
     barcode: '',
@@ -75,7 +87,7 @@ const form = useForm({
     modifier_ids: (props.item?.modifier_ids ?? []).map(Number),
     modifier_prices: [],
     variants: props.item?.variants?.length
-        ? props.item.variants.map((variant) => ({
+        ? props.item.variants.map((variant) => withInitialCost({
               id: variant.id,
               name: variant.name,
               sku: variant.sku ?? '',
@@ -86,7 +98,7 @@ const form = useForm({
               price: variant.price,
               is_active: variant.is_active,
               branch_prices: emptyBranchPrices(variant.branch_prices),
-          }))
+          }, variant))
         : [emptyVariant()],
 });
 
@@ -235,7 +247,7 @@ function clearVariantImage(index) {
 }
 
 function addVariant() {
-    form.variants.push({
+    form.variants.push(withInitialCost({
         name: '',
         sku: '',
         barcode: '',
@@ -245,7 +257,7 @@ function addVariant() {
         price: '',
         is_active: true,
         branch_prices: emptyBranchPrices(),
-    });
+    }));
 
     const index = form.variants.length - 1;
 
@@ -697,6 +709,23 @@ function submitBrand() {
                     />
                     <p class="text-sm text-ink/70 dark:text-foam/70">Leave this blank and POS will ask for the price.</p>
                     <p v-if="variantError(index, 'price')" class="text-sm text-danger">{{ variantError(index, 'price') }}</p>
+                </div>
+                <div v-if="canManageInitialCost" class="flex flex-col gap-2">
+                    <label class="text-sm font-medium" :for="`variant-initial-cost-${index}`">Initial cost</label>
+                    <input
+                        :id="`variant-initial-cost-${index}`"
+                        v-model="variant.initial_cost"
+                        class="h-11 rounded-xl border border-mist bg-white px-4 text-sm outline-none transition focus:border-pine dark:border-white/10 dark:bg-white/5"
+                        min="0"
+                        step="0.01"
+                        type="number"
+                    />
+                    <p class="text-sm text-ink/70 dark:text-foam/70">
+                        Used as the purchase price until this variant is on a purchase order or converted from stock.
+                    </p>
+                    <p v-if="variantError(index, 'initial_cost')" class="text-sm text-danger">
+                        {{ variantError(index, 'initial_cost') }}
+                    </p>
                 </div>
                 <div class="flex items-end justify-between gap-3">
                     <label class="flex items-center gap-2 text-sm font-medium">
