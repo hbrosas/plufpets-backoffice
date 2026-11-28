@@ -90,7 +90,8 @@ class InventoryProductReport
             ->orderByDesc('id')
             ->get();
 
-        $purchasePrice = $this->inventoryCosts->latestUnitCost($variant->id);
+        $costDetail = $this->inventoryCosts->latestUnitCostDetails([$variant->id])[$variant->id] ?? ['cost' => null, 'source' => 'initial'];
+        $purchasePrice = $costDetail['cost'];
         $onHand = (int) $inventories->sum('quantity');
         $purchased = (int) $receiptItems->sum('quantity');
         $sold = (int) $saleItems
@@ -168,6 +169,7 @@ class InventoryProductReport
 
         if ($product['can_manage_initial_cost']) {
             $product['initial_cost'] = $variant->initial_cost === null ? '—' : Peso::format($variant->initial_cost);
+            $product['product_cost'] = $this->inventoryCosts->productCostLabel($costDetail['source'], $costDetail['cost']);
         }
 
         return [

@@ -557,7 +557,8 @@ class InventoryControllerTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->where('product.purchase_price', '₱40.00')
                 ->where('product.can_manage_initial_cost', false)
-                ->missing('product.initial_cost'));
+                ->missing('product.initial_cost')
+                ->missing('product.product_cost'));
 
         $this->actingAsEmployee($admin)
             ->get("/backoffice/inventory/products/{$variant->id}")
@@ -565,7 +566,21 @@ class InventoryControllerTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->where('product.purchase_price', '₱40.00')
                 ->where('product.can_manage_initial_cost', true)
-                ->where('product.initial_cost', '₱40.00'));
+                ->where('product.initial_cost', '₱40.00')
+                ->where('product.product_cost', null));
+
+        PurchaseOrderItem::factory()->create([
+            'catalog_item_variant_id' => $variant->id,
+            'unit_cost' => 80,
+        ]);
+
+        $this->actingAsEmployee($admin)
+            ->get("/backoffice/inventory/products/{$variant->id}")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('product.purchase_price', '₱80.00')
+                ->where('product.initial_cost', '₱40.00')
+                ->where('product.product_cost', 'Purchase order ₱80.00'));
     }
 
     /**

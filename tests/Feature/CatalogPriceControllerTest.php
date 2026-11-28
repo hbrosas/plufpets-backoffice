@@ -10,6 +10,7 @@ use App\Models\Category;
 use App\Models\Employee;
 use App\Models\PurchaseOrderItem;
 use App\Models\Role;
+use App\Models\StockConversion;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -142,7 +143,8 @@ class CatalogPriceControllerTest extends TestCase
                 ->where('canManageInitialCost', true)
                 ->where('variants.0.initial_cost', '40.00')
                 ->where('variants.0.purchase_price', '40.00')
-                ->where('variants.0.uses_initial_cost', true));
+                ->where('variants.0.uses_initial_cost', true)
+                ->where('variants.0.product_cost', null));
 
         $this->actingAsEmployee($admin)
             ->from('/backoffice/shop/catalog/prices')
@@ -174,7 +176,8 @@ class CatalogPriceControllerTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->where('canManageInitialCost', false)
                 ->where('variants.0.purchase_price', '40.00')
-                ->missing('variants.0.initial_cost'));
+                ->missing('variants.0.initial_cost')
+                ->missing('variants.0.product_cost'));
 
         $this->actingAsEmployee($editor)
             ->from('/backoffice/shop/catalog/prices')
@@ -213,7 +216,36 @@ class CatalogPriceControllerTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->where('variants.0.initial_cost', '40.00')
                 ->where('variants.0.purchase_price', '80.00')
+                ->where('variants.0.product_cost', 'Purchase order ₱80.00')
                 ->where('variants.0.uses_initial_cost', false));
+    }
+
+    public function test_a_stock_conversion_is_shown_with_the_initial_cost(): void
+    {
+        $admin = Employee::factory()->create([
+            'role_id' => Role::query()->where('name', 'Administrator')->firstOrFail()->id,
+        ]);
+        $variant = CatalogItemVariant::factory()->create([
+            'price' => 120,
+            'initial_cost' => 40,
+        ]);
+        StockConversion::factory()->create([
+            'to_catalog_item_variant_id' => $variant->id,
+            'unit_cost' => 25,
+        ]);
+
+        $this->actingAsEmployee($admin)
+            ->get('/backoffice/shop/catalog/prices')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('variants', function ($variants) use ($variant): bool {
+                    $row = collect($variants)->firstWhere('id', $variant->id);
+
+                    return $row['initial_cost'] === '40.00'
+                        && $row['purchase_price'] === '25.00'
+                        && $row['product_cost'] === 'Stock conversion ₱25.00'
+                        && $row['uses_initial_cost'] === false;
+                }));
     }
 
     public function test_negative_initial_cost_is_rejected(): void

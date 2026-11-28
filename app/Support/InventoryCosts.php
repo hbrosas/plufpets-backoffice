@@ -27,7 +27,7 @@ class InventoryCosts
 
     /**
      * @param  list<int>  $variantIds
-     * @return array<int, array{cost: ?float, from_initial_cost: bool}>
+     * @return array<int, array{cost: ?float, from_initial_cost: bool, source: 'initial'|'purchase_order'|'conversion'}>
      */
     public function latestUnitCostDetails(array $variantIds): array
     {
@@ -68,20 +68,41 @@ class InventoryCosts
                 $details[$variantId] = [
                     'cost' => $initialCosts->has($variantId) ? $initialCosts->get($variantId) : null,
                     'from_initial_cost' => true,
+                    'source' => 'initial',
                 ];
 
                 continue;
             }
 
+            $fromPurchase = $purchase !== null && ($conversion === null || $purchase->created_at->gte($conversion->created_at));
+
             $details[$variantId] = [
-                'cost' => $purchase !== null && ($conversion === null || $purchase->created_at->gte($conversion->created_at))
-                    ? (float) $purchase->unit_cost
-                    : (float) $conversion->unit_cost,
+                'cost' => $fromPurchase ? (float) $purchase->unit_cost : (float) $conversion->unit_cost,
                 'from_initial_cost' => false,
+                'source' => $fromPurchase ? 'purchase_order' : 'conversion',
             ];
         }
 
         return $details;
+    }
+
+    public function productCostLabel(string $source, ?float $cost): ?string
+    {
+        if ($cost === null || $source === 'initial') {
+            return null;
+        }
+
+        $label = match ($source) {
+            'purchase_order' => 'Purchase order',
+            'conversion' => 'Stock conversion',
+            default => null,
+        };
+
+        if ($label === null) {
+            return null;
+        }
+
+        return $label.' '.Peso::format($cost);
     }
 
     public function latestUnitCost(int $variantId): ?float

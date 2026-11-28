@@ -1066,7 +1066,51 @@ class CatalogItemControllerTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('canManageInitialCost', true)
-                ->where('catalogItem.variants.0.initial_cost', '₱40.00'));
+                ->where('catalogItem.variants.0.initial_cost', '₱40.00')
+                ->where('catalogItem.variants.0.product_cost', null));
+    }
+
+    public function test_initial_cost_still_shows_the_product_cost(): void
+    {
+        $admin = $this->administrator();
+        $item = CatalogItem::factory()->create(['name' => 'Organic kibble']);
+        $purchased = CatalogItemVariant::factory()->for($item)->create([
+            'name' => '1kg',
+            'price' => '120.00',
+            'initial_cost' => '40.00',
+        ]);
+        $converted = CatalogItemVariant::factory()->for($item)->create([
+            'name' => '100g',
+            'price' => '30.00',
+            'initial_cost' => '10.00',
+        ]);
+        PurchaseOrderItem::factory()->create([
+            'catalog_item_variant_id' => $purchased->id,
+            'unit_cost' => 80,
+        ]);
+        StockConversion::factory()->create([
+            'to_catalog_item_variant_id' => $converted->id,
+            'unit_cost' => 6,
+        ]);
+
+        $this->actingAsEmployee($admin)
+            ->get("/backoffice/shop/catalog/{$item->id}")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('catalogItem.variants.0.name', '100g')
+                ->where('catalogItem.variants.0.initial_cost', '₱10.00')
+                ->where('catalogItem.variants.0.product_cost', 'Stock conversion ₱6.00')
+                ->where('catalogItem.variants.1.name', '1kg')
+                ->where('catalogItem.variants.1.initial_cost', '₱40.00')
+                ->where('catalogItem.variants.1.product_cost', 'Purchase order ₱80.00'));
+
+        $this->actingAsEmployee($admin)
+            ->get("/backoffice/shop/catalog/{$item->id}/edit")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('catalogItem.variants.0.product_cost', 'Stock conversion ₱6.00')
+                ->where('catalogItem.variants.1.initial_cost', '40.00')
+                ->where('catalogItem.variants.1.product_cost', 'Purchase order ₱80.00'));
     }
 
     public function test_staff_cannot_see_or_change_an_initial_cost(): void
@@ -1084,14 +1128,16 @@ class CatalogItemControllerTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('canManageInitialCost', false)
-                ->missing('catalogItem.variants.0.initial_cost'));
+                ->missing('catalogItem.variants.0.initial_cost')
+                ->missing('catalogItem.variants.0.product_cost'));
 
         $this->actingAsEmployee($editor)
             ->get("/backoffice/shop/catalog/{$item->id}")
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('canManageInitialCost', false)
-                ->missing('catalogItem.variants.0.initial_cost'));
+                ->missing('catalogItem.variants.0.initial_cost')
+                ->missing('catalogItem.variants.0.product_cost'));
 
         $this->actingAsEmployee($editor)
             ->from("/backoffice/shop/catalog/{$item->id}/edit")

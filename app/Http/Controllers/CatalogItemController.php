@@ -18,6 +18,7 @@ use App\Models\Printer;
 use App\Support\BarcodeSvg;
 use App\Support\CatalogItemSupplies;
 use App\Support\EmployeeSession;
+use App\Support\InventoryCosts;
 use App\Support\Peso;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -142,9 +143,10 @@ class CatalogItemController extends Controller
             ->with('status', 'Catalog item created.');
     }
 
-    public function show(CatalogItem $catalogItem, CatalogItemSupplies $supplies): Response
+    public function show(CatalogItem $catalogItem, CatalogItemSupplies $supplies, InventoryCosts $inventoryCosts): Response
     {
         $catalogItem->load(['category:id,name', 'brand:id,name', 'variants']);
+        $costs = $inventoryCosts->latestUnitCostDetails($catalogItem->variants->modelKeys());
 
         return Inertia::render('Shop/Catalog/Show', [
             'canManageInitialCost' => $this->canManageInitialCost(),
@@ -158,7 +160,7 @@ class CatalogItemController extends Controller
                 'brand' => $catalogItem->brand?->name,
                 'badge' => $catalogItem->badge,
                 'is_active' => $catalogItem->is_active,
-                'variants' => $catalogItem->variants->map(function ($variant): array {
+                'variants' => $catalogItem->variants->map(function ($variant) use ($costs, $inventoryCosts): array {
                     $row = [
                         'id' => $variant->id,
                         'name' => $variant->name,
@@ -169,7 +171,9 @@ class CatalogItemController extends Controller
                     ];
 
                     if ($this->canManageInitialCost()) {
+                        $detail = $costs[$variant->id] ?? ['cost' => null, 'source' => 'initial'];
                         $row['initial_cost'] = $variant->initial_cost === null ? '—' : Peso::format($variant->initial_cost);
+                        $row['product_cost'] = $inventoryCosts->productCostLabel($detail['source'], $detail['cost']);
                     }
 
                     return $row;
@@ -222,7 +226,7 @@ class CatalogItemController extends Controller
         return $view;
     }
 
-    public function edit(CatalogItem $catalogItem): Response
+    public function edit(CatalogItem $catalogItem, InventoryCosts $inventoryCosts): Response
     {
         $catalogItem->load([
             'category:id,name',
@@ -231,6 +235,7 @@ class CatalogItemController extends Controller
             'modifiers',
             'modifierOptionPrices.branchPrices',
         ]);
+        $costs = $inventoryCosts->latestUnitCostDetails($catalogItem->variants->modelKeys());
 
         return Inertia::render('Shop/Catalog/Edit', [
             ...$this->formOptions(),
@@ -256,7 +261,7 @@ class CatalogItemController extends Controller
                         'price' => $branchPrice->price,
                     ])->all(),
                 ])->all(),
-                'variants' => $catalogItem->variants->map(function ($variant): array {
+                'variants' => $catalogItem->variants->map(function ($variant) use ($costs, $inventoryCosts): array {
                     $row = [
                         'id' => $variant->id,
                         'name' => $variant->name,
@@ -272,7 +277,9 @@ class CatalogItemController extends Controller
                     ];
 
                     if ($this->canManageInitialCost()) {
+                        $detail = $costs[$variant->id] ?? ['cost' => null, 'source' => 'initial'];
                         $row['initial_cost'] = $variant->initial_cost;
+                        $row['product_cost'] = $inventoryCosts->productCostLabel($detail['source'], $detail['cost']);
                     }
 
                     return $row;

@@ -106,7 +106,10 @@ function duplicateItem(catalogItem) {
                                 <td class="py-3 pr-4">{{ variant.sku || '—' }}</td>
                                 <td class="py-3 pr-4">{{ variant.barcode || '—' }}</td>
                                 <td class="py-3 pr-4">{{ variant.price }}</td>
-                                <td v-if="canManageInitialCost" class="py-3">{{ variant.initial_cost }}</td>
+                                <td v-if="canManageInitialCost" class="py-3">
+                                    <p>{{ variant.initial_cost }}</p>
+                                    <p v-if="variant.product_cost" class="text-ink/60 dark:text-foam/60">{{ variant.product_cost }}</p>
+                                </td>
                             </tr>
                         </tbody>
                     </table>

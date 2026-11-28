@@ -60,6 +60,12 @@ function withInitialCost(row, variant = null) {
     return row;
 }
 
+function productCost(variant) {
+    const saved = props.item?.variants?.find((item) => item.id === variant.id);
+
+    return saved?.product_cost ?? '';
+}
+
 const emptyVariant = () => withInitialCost({
     name: 'Default',
     sku: '',
@@ -722,6 +728,9 @@ function submitBrand() {
                     />
                     <p class="text-sm text-ink/70 dark:text-foam/70">
                         Used as the purchase price until this variant is on a purchase order or converted from stock.
+                    </p>
+                    <p v-if="productCost(variant)" class="text-sm text-ink/70 dark:text-foam/70">
+                        {{ productCost(variant) }}
                     </p>
                     <p v-if="variantError(index, 'initial_cost')" class="text-sm text-danger">
                         {{ variantError(index, 'initial_cost') }}

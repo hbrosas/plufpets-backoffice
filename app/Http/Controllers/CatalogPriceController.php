@@ -25,8 +25,8 @@ class CatalogPriceController extends Controller
         $costs = $inventoryCosts->latestUnitCostDetails($records->modelKeys());
         $canManageInitialCost = EmployeeSession::isAdministrator();
         $variants = $records
-            ->map(function (CatalogItemVariant $variant) use ($costs, $canManageInitialCost): array {
-                $detail = $costs[$variant->id] ?? ['cost' => null, 'from_initial_cost' => true];
+            ->map(function (CatalogItemVariant $variant) use ($costs, $canManageInitialCost, $inventoryCosts): array {
+                $detail = $costs[$variant->id] ?? ['cost' => null, 'from_initial_cost' => true, 'source' => 'initial'];
                 $row = [
                     'id' => $variant->id,
                     'product' => (string) ($variant->catalogItem->name ?? 'Product'),
@@ -43,6 +43,7 @@ class CatalogPriceController extends Controller
                     $row['initial_cost'] = $variant->initial_cost === null
                         ? ''
                         : number_format((float) $variant->initial_cost, 2, '.', '');
+                    $row['product_cost'] = $inventoryCosts->productCostLabel($detail['source'], $detail['cost']);
                 }
 
                 return $row;

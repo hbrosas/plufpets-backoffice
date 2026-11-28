@@ -58,3 +58,42 @@
         }
     }
 }
+
+/*
+ * Table headers stay visible while the page scrolls through the rows.
+ * overflow-x-auto would be the sticky scrollport, and a header inside it
+ * scrolls away with the page because that box does not scroll vertically.
+ */
+main .overflow-x-auto:has(> table) {
+    overflow: visible;
+}
+
+main table {
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+main table > thead > tr {
+    border-bottom-width: 0;
+}
+
+main table > thead > tr > th {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background-color: var(--color-foam);
+    box-shadow: inset 0 -1px 0 var(--color-mist);
+}
+
+main table table > thead > tr > th,
+main [role='alertdialog'] table > thead > tr > th {
+    position: static;
+    z-index: auto;
+    background-color: transparent;
+    box-shadow: none;
+}
+
+main table table > thead > tr,
+main [role='alertdialog'] table > thead > tr {
+    border-bottom-width: 1px;
+}

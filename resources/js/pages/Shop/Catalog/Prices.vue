@@ -303,6 +303,9 @@ function markupFor(index) {
                                     step="0.01"
                                     type="number"
                                 />
+                                <p v-if="variant.product_cost" class="mt-1 text-xs text-ink/55 dark:text-foam/50">
+                                    {{ variant.product_cost }}
+                                </p>
                             </td>
                             <td class="px-4 py-3 text-right tabular-nums">{{ markupFor(index) }}</td>
                         </tr>

@@ -103,7 +103,12 @@ const stats = computed(() => [
                     </div>
                     <div v-if="product.can_manage_initial_cost" class="flex flex-col gap-1">
                         <dt class="text-ink/50 dark:text-foam/50">Initial cost</dt>
-                        <dd class="font-medium">{{ product.initial_cost }}</dd>
+                        <dd class="font-medium">
+                            {{ product.initial_cost }}
+                            <span v-if="product.product_cost" class="mt-1 block text-xs font-normal text-ink/60 dark:text-foam/60">
+                                {{ product.product_cost }}
+                            </span>
+                        </dd>
                     </div>
                     <div class="flex flex-col gap-1">
                         <dt class="text-ink/50 dark:text-foam/50">Retail price</dt>

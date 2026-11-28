@@ -46,7 +46,6 @@ const preorderChoice = ref(null);
 
 const visibleIds = computed(() => props.catalogItems.map((item) => item.id));
 const allChecked = computed(() => visibleIds.value.length > 0 && visibleIds.value.every((id) => selectedIds.value.includes(id)));
-const selectedItems = computed(() => props.catalogItems.filter((item) => selectedIds.value.includes(item.id)));
 
 const bulkForm = useForm({
     ids: [],
@@ -391,8 +390,8 @@ watch(visibleIds, (ids) => {
                     </h2>
                     <button class="text-sm font-medium" type="button" @click="closeDialog">Close</button>
                 </div>
-                <p class="text-sm text-ink/70 dark:text-foam/70">
-                    {{ selectedItems.map((item) => item.name).join(', ') }}
+                <p v-if="dialog !== 'delete'" class="text-sm text-ink/70 dark:text-foam/70">
+                    {{ selectedIds.length }} selected {{ selectedIds.length === 1 ? 'product' : 'products' }}
                 </p>
 
                 <div v-if="dialog === 'category'" class="flex flex-col gap-2">
