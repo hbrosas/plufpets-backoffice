@@ -10,7 +10,7 @@ defineOptions({
 
 const props = defineProps({
     catalogItems: {
-        type: Object,
+        type: Array,
         required: true,
     },
     filters: {
@@ -44,9 +44,9 @@ const brandName = ref(null);
 const statusChoice = ref(null);
 const preorderChoice = ref(null);
 
-const visibleIds = computed(() => props.catalogItems.data.map((item) => item.id));
+const visibleIds = computed(() => props.catalogItems.map((item) => item.id));
 const allChecked = computed(() => visibleIds.value.length > 0 && visibleIds.value.every((id) => selectedIds.value.includes(id)));
-const selectedItems = computed(() => props.catalogItems.data.filter((item) => selectedIds.value.includes(item.id)));
+const selectedItems = computed(() => props.catalogItems.filter((item) => selectedIds.value.includes(item.id)));
 
 const bulkForm = useForm({
     ids: [],
@@ -297,7 +297,7 @@ watch(visibleIds, (ids) => {
                                 class="h-4 w-4 accent-pine"
                                 type="checkbox"
                                 :checked="allChecked"
-                                :disabled="catalogItems.data.length === 0"
+                                :disabled="catalogItems.length === 0"
                                 aria-label="Select all products"
                                 @change="toggleAll"
                             />
@@ -312,13 +312,13 @@ watch(visibleIds, (ids) => {
                     </tr>
                 </thead>
                 <tbody>
-                    <tr v-if="catalogItems.data.length === 0">
+                    <tr v-if="catalogItems.length === 0">
                         <td class="px-4 py-10 text-ink/60 dark:text-foam/60" colspan="8">
                             No catalog items yet. Add one or upload a CSV.
                         </td>
                     </tr>
                     <tr
-                        v-for="item in catalogItems.data"
+                        v-for="item in catalogItems"
                         :key="item.id"
                         class="border-b border-mist last:border-b-0 dark:border-white/10"
                     >
@@ -374,25 +374,6 @@ watch(visibleIds, (ids) => {
                 </tbody>
             </table>
         </div>
-
-        <nav v-if="catalogItems.last_page > 1" class="flex gap-3" aria-label="Pagination">
-            <Link
-                v-if="catalogItems.prev_page_url"
-                class="text-sm font-medium text-pine dark:text-sand"
-                :href="catalogItems.prev_page_url"
-                :preserve-state="true"
-            >
-                Previous
-            </Link>
-            <Link
-                v-if="catalogItems.next_page_url"
-                class="text-sm font-medium text-pine dark:text-sand"
-                :href="catalogItems.next_page_url"
-                :preserve-state="true"
-            >
-                Next
-            </Link>
-        </nav>
 
         <div v-if="dialog" class="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 px-4">
             <form class="flex w-full max-w-md flex-col gap-4 rounded-2xl bg-foam p-6 dark:bg-ink" @submit.prevent="submitBulk">

@@ -25,6 +25,10 @@ const props = defineProps({
         type: Array,
         required: true,
     },
+    canManageInitialCost: {
+        type: Boolean,
+        required: true,
+    },
 });
 
 const mode = ref('set');
@@ -38,6 +42,7 @@ const form = useForm({
 });
 
 const modeLabel = computed(() => (mode.value.endsWith('percent') ? 'Percent' : 'Amount'));
+const columnCount = computed(() => (props.canManageInitialCost ? 8 : 7));
 
 watch(() => props.variants, (variants) => {
     form.lines = priceLines(variants);
@@ -45,10 +50,18 @@ watch(() => props.variants, (variants) => {
 });
 
 function priceLines(variants) {
-    return variants.map((variant) => ({
-        id: variant.id,
-        price: variant.price,
-    }));
+    return variants.map((variant) => {
+        const line = {
+            id: variant.id,
+            price: variant.price,
+        };
+
+        if (props.canManageInitialCost) {
+            line.initial_cost = variant.initial_cost ?? '';
+        }
+
+        return line;
+    });
 }
 
 function applyFilters() {
@@ -116,7 +129,26 @@ function applyToList() {
 }
 
 function submit() {
-    const lines = form.lines.filter((line, index) => cents(line.price) !== cents(props.variants[index].price));
+    const lines = form.lines.flatMap((line, index) => {
+        const current = props.variants[index];
+        const priceChanged = cents(line.price) !== cents(current.price);
+        const costChanged = props.canManageInitialCost && cents(line.initial_cost) !== cents(current.initial_cost);
+
+        if (!priceChanged && !costChanged) {
+            return [];
+        }
+
+        const payload = {
+            id: line.id,
+            price: line.price,
+        };
+
+        if (props.canManageInitialCost) {
+            payload.initial_cost = line.initial_cost;
+        }
+
+        return [payload];
+    });
 
     if (lines.length === 0) {
         form.setError('lines', 'Change at least one price.');
@@ -127,6 +159,30 @@ function submit() {
     form.transform(() => ({ lines })).put('/backoffice/shop/catalog/prices', {
         preserveScroll: true,
     });
+}
+
+function markupFor(index) {
+    const variant = props.variants[index];
+    const line = form.lines[index];
+
+    if (!variant || !line) {
+        return '—';
+    }
+
+    const retail = cents(line.price);
+    let cost = variant.purchase_price === '' ? null : Number(variant.purchase_price);
+
+    if (variant.uses_initial_cost && props.canManageInitialCost) {
+        cost = line.initial_cost === '' || line.initial_cost === null ? null : Number(line.initial_cost);
+    }
+
+    if (retail === null || cost === null || !Number.isFinite(cost) || cost <= 0) {
+        return '—';
+    }
+
+    const percent = Math.round(((((retail / 100) - cost) / cost) * 100) * 10) / 10;
+
+    return `${String(percent).replace(/\.0$/, '')}%`;
 }
 </script>
 
@@ -187,6 +243,7 @@ function submit() {
             </button>
             <p class="text-sm text-ink/60 sm:self-end dark:text-foam/60">
                 This fills the prices below. Blank prices stay blank unless you set a price.
+                <span v-if="canManageInitialCost"> Markup uses the initial cost until a purchase order or conversion replaces it.</span>
             </p>
         </form>
 
@@ -197,7 +254,7 @@ function submit() {
             <p v-if="form.errors.lines" class="text-sm text-danger">{{ form.errors.lines }}</p>
 
             <div class="overflow-x-auto rounded-2xl border border-mist bg-white dark:border-white/10 dark:bg-white/5">
-                <table class="w-full min-w-[48rem] text-left text-sm">
+                <table class="w-full min-w-[64rem] text-left text-sm">
                     <thead class="text-ink/50 dark:text-foam/50">
                         <tr class="border-b border-mist dark:border-white/10">
                             <th class="px-4 py-3 font-medium">Product</th>
@@ -206,11 +263,13 @@ function submit() {
                             <th class="px-4 py-3 font-medium">Category</th>
                             <th class="px-4 py-3 text-right font-medium">Current</th>
                             <th class="px-4 py-3 font-medium">New price</th>
+                            <th v-if="canManageInitialCost" class="px-4 py-3 font-medium">Initial cost</th>
+                            <th class="px-4 py-3 text-right font-medium">Markup</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr v-if="variants.length === 0">
-                            <td class="px-4 py-10 text-ink/60 dark:text-foam/60" colspan="6">No products in this filter.</td>
+                            <td class="px-4 py-10 text-ink/60 dark:text-foam/60" :colspan="columnCount">No products in this filter.</td>
                         </tr>
                         <tr
                             v-for="(variant, index) in variants"
@@ -235,6 +294,17 @@ function submit() {
                                     type="number"
                                 />
                             </td>
+                            <td v-if="canManageInitialCost" class="px-4 py-3">
+                                <input
+                                    v-model="form.lines[index].initial_cost"
+                                    class="h-10 w-32 rounded-xl border border-mist bg-white px-3 text-sm outline-none focus:border-pine dark:border-white/10 dark:bg-white/5"
+                                    :aria-label="`Initial cost for ${variant.product}`"
+                                    min="0"
+                                    step="0.01"
+                                    type="number"
+                                />
+                            </td>
+                            <td class="px-4 py-3 text-right tabular-nums">{{ markupFor(index) }}</td>
                         </tr>
                     </tbody>
                 </table>

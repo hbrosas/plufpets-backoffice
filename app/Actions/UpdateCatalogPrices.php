@@ -4,17 +4,19 @@ namespace App\Actions;
 
 use App\Models\BranchVariantPrice;
 use App\Models\CatalogItemVariant;
+use App\Support\EmployeeSession;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class UpdateCatalogPrices
 {
     /**
-     * @param  list<array{id: int, price: string|null}>  $lines
+     * @param  list<array{id: int, price: string|null, initial_cost?: string|null}>  $lines
      */
     public function handle(array $lines): void
     {
         DB::transaction(function () use ($lines): void {
+            $canSetInitialCost = EmployeeSession::isAdministrator();
             $variants = CatalogItemVariant::query()
                 ->with([
                     'catalogItem:id,has_branch_pricing',
@@ -30,16 +32,33 @@ class UpdateCatalogPrices
             foreach ($lines as $line) {
                 $variant = $variants->get($line['id']);
 
-                if (! $variant instanceof CatalogItemVariant || $this->samePrice($variant->price, $line['price'])) {
+                if (! $variant instanceof CatalogItemVariant) {
+                    continue;
+                }
+
+                $priceChanged = ! $this->samePrice($variant->price, $line['price']);
+                $costChanged = $canSetInitialCost
+                    && array_key_exists('initial_cost', $line)
+                    && ! $this->samePrice($variant->initial_cost, $line['initial_cost']);
+
+                if (! $priceChanged && ! $costChanged) {
                     continue;
                 }
 
                 $changed = true;
-                $variant->update([
-                    'price' => $line['price'],
-                ]);
+                $attributes = [];
 
-                if ($line['price'] === null || ! $variant->catalogItem?->has_branch_pricing) {
+                if ($priceChanged) {
+                    $attributes['price'] = $line['price'];
+                }
+
+                if ($costChanged) {
+                    $attributes['initial_cost'] = $line['initial_cost'];
+                }
+
+                $variant->update($attributes);
+
+                if (! $priceChanged || $line['price'] === null || ! $variant->catalogItem?->has_branch_pricing) {
                     continue;
                 }
 

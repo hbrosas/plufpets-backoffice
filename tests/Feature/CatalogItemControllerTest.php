@@ -46,10 +46,21 @@ class CatalogItemControllerTest extends TestCase
         $response->assertOk();
         $response->assertInertia(fn (Assert $page) => $page
             ->component('Shop/Catalog/Index')
-            ->has('catalogItems.data', 1)
-            ->where('catalogItems.data.0.name', 'Organic kibble')
-            ->where('catalogItems.data.0.variant_count', 1)
+            ->has('catalogItems', 1)
+            ->where('catalogItems.0.name', 'Organic kibble')
+            ->where('catalogItems.0.variant_count', 1)
             ->where('filters.type', 'product'));
+    }
+
+    public function test_catalog_lists_every_matching_item(): void
+    {
+        CatalogItem::factory()->count(16)->create();
+
+        $response = $this->actingAsEmployee()->get('/backoffice/shop/catalog');
+
+        $response->assertOk();
+        $response->assertInertia(fn (Assert $page) => $page
+            ->has('catalogItems', 16));
     }
 
     public function test_catalog_can_be_filtered_by_type_and_search(): void
@@ -64,8 +75,8 @@ class CatalogItemControllerTest extends TestCase
 
         $response->assertOk();
         $response->assertInertia(fn (Assert $page) => $page
-            ->has('catalogItems.data', 1)
-            ->where('catalogItems.data.0.name', 'Full groom')
+            ->has('catalogItems', 1)
+            ->where('catalogItems.0.name', 'Full groom')
             ->where('filters.type', 'service')
             ->where('filters.search', 'groom'));
     }
@@ -82,8 +93,8 @@ class CatalogItemControllerTest extends TestCase
 
         $response->assertOk();
         $response->assertInertia(fn (Assert $page) => $page
-            ->has('catalogItems.data', 1)
-            ->where('catalogItems.data.0.name', 'Organic kibble')
+            ->has('catalogItems', 1)
+            ->where('catalogItems.0.name', 'Organic kibble')
             ->where('filters.category', 'Food'));
     }
 
@@ -97,8 +108,8 @@ class CatalogItemControllerTest extends TestCase
 
         $response->assertOk();
         $response->assertInertia(fn (Assert $page) => $page
-            ->has('catalogItems.data', 1)
-            ->where('catalogItems.data.0.name', 'Full groom')
+            ->has('catalogItems', 1)
+            ->where('catalogItems.0.name', 'Full groom')
             ->where('filters.category', '__none'));
     }
 
@@ -112,8 +123,8 @@ class CatalogItemControllerTest extends TestCase
 
         $response->assertOk();
         $response->assertInertia(fn (Assert $page) => $page
-            ->has('catalogItems.data', 1)
-            ->where('catalogItems.data.0.name', 'Organic kibble')
+            ->has('catalogItems', 1)
+            ->where('catalogItems.0.name', 'Organic kibble')
             ->where('filters.search', '4800123456789'));
     }
 

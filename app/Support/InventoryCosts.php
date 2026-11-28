@@ -14,6 +14,23 @@ class InventoryCosts
      */
     public function latestUnitCosts(array $variantIds): array
     {
+        $costs = [];
+
+        foreach ($this->latestUnitCostDetails($variantIds) as $variantId => $detail) {
+            if ($detail['cost'] !== null) {
+                $costs[$variantId] = $detail['cost'];
+            }
+        }
+
+        return $costs;
+    }
+
+    /**
+     * @param  list<int>  $variantIds
+     * @return array<int, array{cost: ?float, from_initial_cost: bool}>
+     */
+    public function latestUnitCostDetails(array $variantIds): array
+    {
         $variantIds = array_values(array_unique(array_filter($variantIds)));
 
         if ($variantIds === []) {
@@ -41,30 +58,30 @@ class InventoryCosts
             ->get(['id', 'initial_cost'])
             ->mapWithKeys(fn (CatalogItemVariant $variant): array => [$variant->id => (float) $variant->initial_cost]);
 
-        $costs = [];
+        $details = [];
 
         foreach ($variantIds as $variantId) {
             $purchase = $purchases->get($variantId);
             $conversion = $conversions->get($variantId);
 
             if ($purchase === null && $conversion === null) {
-                if ($initialCosts->has($variantId)) {
-                    $costs[$variantId] = $initialCosts->get($variantId);
-                }
+                $details[$variantId] = [
+                    'cost' => $initialCosts->has($variantId) ? $initialCosts->get($variantId) : null,
+                    'from_initial_cost' => true,
+                ];
 
                 continue;
             }
 
-            if ($purchase !== null && ($conversion === null || $purchase->created_at->gte($conversion->created_at))) {
-                $costs[$variantId] = (float) $purchase->unit_cost;
-
-                continue;
-            }
-
-            $costs[$variantId] = (float) $conversion->unit_cost;
+            $details[$variantId] = [
+                'cost' => $purchase !== null && ($conversion === null || $purchase->created_at->gte($conversion->created_at))
+                    ? (float) $purchase->unit_cost
+                    : (float) $conversion->unit_cost,
+                'from_initial_cost' => false,
+            ];
         }
 
-        return $costs;
+        return $details;
     }
 
     public function latestUnitCost(int $variantId): ?float

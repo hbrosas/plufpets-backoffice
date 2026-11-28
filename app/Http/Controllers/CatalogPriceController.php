@@ -6,6 +6,8 @@ use App\Actions\UpdateCatalogPrices;
 use App\Http\Requests\UpdateCatalogPricesRequest;
 use App\Models\CatalogItemVariant;
 use App\Models\Category;
+use App\Support\EmployeeSession;
+use App\Support\InventoryCosts;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,26 +16,43 @@ use Inertia\Response;
 
 class CatalogPriceController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request, InventoryCosts $inventoryCosts): Response
     {
         $filters = $this->filters($request);
-        $variants = $this->variants($filters)
+        $records = $this->variants($filters)
             ->limit(2000)
-            ->get()
-            ->map(fn (CatalogItemVariant $variant): array => [
-                'id' => $variant->id,
-                'product' => (string) ($variant->catalogItem->name ?? 'Product'),
-                'variant' => strcasecmp((string) $variant->name, 'Default') === 0 ? '' : (string) $variant->name,
-                'sku' => (string) ($variant->sku ?? ''),
-                'category' => $variant->catalogItem?->category?->name,
-                'price' => $variant->price === null ? '' : number_format((float) $variant->price, 2, '.', ''),
-                'has_branch_pricing' => (bool) $variant->catalogItem?->has_branch_pricing,
-            ])
+            ->get();
+        $costs = $inventoryCosts->latestUnitCostDetails($records->modelKeys());
+        $canManageInitialCost = EmployeeSession::isAdministrator();
+        $variants = $records
+            ->map(function (CatalogItemVariant $variant) use ($costs, $canManageInitialCost): array {
+                $detail = $costs[$variant->id] ?? ['cost' => null, 'from_initial_cost' => true];
+                $row = [
+                    'id' => $variant->id,
+                    'product' => (string) ($variant->catalogItem->name ?? 'Product'),
+                    'variant' => strcasecmp((string) $variant->name, 'Default') === 0 ? '' : (string) $variant->name,
+                    'sku' => (string) ($variant->sku ?? ''),
+                    'category' => $variant->catalogItem?->category?->name,
+                    'price' => $variant->price === null ? '' : number_format((float) $variant->price, 2, '.', ''),
+                    'purchase_price' => $detail['cost'] === null ? '' : number_format($detail['cost'], 2, '.', ''),
+                    'uses_initial_cost' => $detail['from_initial_cost'],
+                    'has_branch_pricing' => (bool) $variant->catalogItem?->has_branch_pricing,
+                ];
+
+                if ($canManageInitialCost) {
+                    $row['initial_cost'] = $variant->initial_cost === null
+                        ? ''
+                        : number_format((float) $variant->initial_cost, 2, '.', '');
+                }
+
+                return $row;
+            })
             ->all();
 
         return Inertia::render('Shop/Catalog/Prices', [
             'variants' => $variants,
             'truncated' => $this->variants($filters)->count() > 2000,
+            'canManageInitialCost' => $canManageInitialCost,
             'filters' => [
                 'search' => $filters['search'] ?? '',
                 'category' => $filters['category'] ?? '',
@@ -44,11 +63,19 @@ class CatalogPriceController extends Controller
 
     public function update(UpdateCatalogPricesRequest $request, UpdateCatalogPrices $update): RedirectResponse
     {
-        /** @var list<array{id: int, price: string|null}> $lines */
-        $lines = array_map(fn (array $line): array => [
-            'id' => (int) $line['id'],
-            'price' => $line['price'] === null ? null : (string) $line['price'],
-        ], $request->validated('lines'));
+        /** @var list<array{id: int, price: string|null, initial_cost?: string|null}> $lines */
+        $lines = array_map(function (array $line): array {
+            $row = [
+                'id' => (int) $line['id'],
+                'price' => $line['price'] === null ? null : (string) $line['price'],
+            ];
+
+            if (array_key_exists('initial_cost', $line)) {
+                $row['initial_cost'] = $line['initial_cost'] === null ? null : (string) $line['initial_cost'];
+            }
+
+            return $row;
+        }, $request->validated('lines'));
 
         $update->handle($lines);
 

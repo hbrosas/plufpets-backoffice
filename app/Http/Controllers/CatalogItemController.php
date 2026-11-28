@@ -69,9 +69,8 @@ class CatalogItemController extends Controller
             })
             ->orderBy('name')
             ->orderBy('id')
-            ->paginate(15)
-            ->withQueryString()
-            ->through(fn (CatalogItem $item): array => [
+            ->get()
+            ->map(fn (CatalogItem $item): array => [
                 'id' => $item->id,
                 'type' => $item->type->value,
                 'type_label' => $item->type->label(),
