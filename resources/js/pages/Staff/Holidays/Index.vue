@@ -91,7 +91,7 @@ const fieldClass = 'h-11 rounded-xl border border-mist bg-white px-4 text-sm out
                     <p v-if="form.errors.name" class="text-sm text-danger">{{ form.errors.name }}</p>
                 </div>
                 <p class="text-sm text-ink/60 dark:text-foam/60">
-                    Regular holidays are paid at 200% if worked and 100% if not worked. Special non-working days are paid at 130% if worked and are unpaid if not worked.
+                    Regular holidays are paid at 100% of the daily rate, worked or not, and are exempt from the 200% double-pay rule. Special non-working days are paid at 130% if worked and are unpaid if not worked.
                 </p>
                 <div class="flex justify-end">
                     <button class="h-11 rounded-xl bg-pine px-5 text-sm font-medium text-foam disabled:opacity-70" type="submit" :disabled="form.processing">

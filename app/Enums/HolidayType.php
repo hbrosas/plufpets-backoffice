@@ -17,12 +17,13 @@ enum HolidayType: string
 
     /**
      * Share of the basic daily wage paid when the employee works the holiday.
-     * Regular holidays are 200%. Special non-working days are 130%.
+     * Regular holidays stay at 100% and are exempt from double pay.
+     * Special non-working days add the 30% premium, so they pay 130%.
      */
     public function workedMultiplier(): float
     {
         return match ($this) {
-            self::Regular => 2.0,
+            self::Regular => 1.0,
             self::Special => 1.3,
         };
     }
@@ -42,7 +43,7 @@ enum HolidayType: string
     public function workedLabel(): string
     {
         return match ($this) {
-            self::Regular => '200% if worked',
+            self::Regular => '100% if worked',
             self::Special => '130% if worked',
         };
     }

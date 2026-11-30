@@ -48,11 +48,11 @@ class GeneratePayroll
     }
 
     /**
-     * Ordinary days are paid from days worked. Holidays in the period are paid separately
-     * under the Labor Code: regular holidays at 200% if worked and 100% if not, special
-     * non-working days at 130% if worked and no pay if not. Overtime on an ordinary day
-     * is 125% of the hourly basic rate. Late is a proportionate deduction. Commissions
-     * come from unrefunded sales in the Philippine payroll period.
+     * Ordinary days are paid from days worked. Holidays in the period are paid separately.
+     * Regular holidays pay 100% of the daily rate whether worked or not, and are exempt
+     * from double pay. Special non-working days pay 130% if worked and nothing if not.
+     * Overtime on an ordinary day is 125% of the hourly basic rate. Late is a proportionate
+     * deduction. Commissions come from unrefunded sales in the Philippine payroll period.
      *
      * @param  array{
      *     period_start: string,

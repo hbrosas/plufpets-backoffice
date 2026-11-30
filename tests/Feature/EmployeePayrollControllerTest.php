@@ -396,7 +396,7 @@ class EmployeePayrollControllerTest extends TestCase
                 ->where('payroll.net', '8599.51'));
     }
 
-    public function test_regular_and_special_holiday_pay_follows_philippine_rates(): void
+    public function test_regular_holidays_pay_the_daily_rate_and_special_holidays_pay_a_premium_only_when_worked(): void
     {
         $employee = $this->employeeWithProfile(PayBasis::Day);
         $employee->profile->payLines()->create([
@@ -450,9 +450,9 @@ class EmployeePayrollControllerTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('payroll.earnings.1.label', 'Holiday')
-                ->where('payroll.earnings.1.unit', '2.00')
-                ->where('payroll.earnings.1.amount', '1000.00')
-                ->where('payroll.net', '1000.00'));
+                ->where('payroll.earnings.1.unit', '1.00')
+                ->where('payroll.earnings.1.amount', '500.00')
+                ->where('payroll.net', '500.00'));
 
         $this->actingAsEmployee()
             ->get(route('staff.record.show', [
@@ -509,10 +509,10 @@ class EmployeePayrollControllerTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('payroll.earnings.1.label', 'Holiday')
-                ->where('payroll.earnings.1.unit', '3.30')
-                ->where('payroll.earnings.1.amount', '1650.00')
+                ->where('payroll.earnings.1.unit', '2.30')
+                ->where('payroll.earnings.1.amount', '1150.00')
                 ->where('payroll.earnings', fn ($earnings) => collect($earnings)->where('label', 'Holiday')->count() === 1)
-                ->where('payroll.net', '1650.00'));
+                ->where('payroll.net', '1150.00'));
     }
 
     public function test_commissions_include_unrefunded_sales_inside_the_manila_period(): void

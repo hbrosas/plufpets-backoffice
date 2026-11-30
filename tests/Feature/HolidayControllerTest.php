@@ -62,7 +62,7 @@ class HolidayControllerTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Staff/Holidays/Index')
                 ->where('holidays.0.name', 'Christmas Day')
-                ->where('holidays.0.worked_label', '200% if worked')
+                ->where('holidays.0.worked_label', '100% if worked')
                 ->where('holidays.0.unworked_label', '100% if not worked'));
 
         $this->actingAsEmployee()
