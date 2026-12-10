@@ -453,6 +453,7 @@ Route::prefix('backoffice')->group(function () {
             Route::post('/staff/{employee}/payroll/finalize', [EmployeePayrollController::class, 'finalize'])->name('staff.payroll.finalize');
             Route::get('/staff/{employee}/payroll/download', [EmployeePayrollController::class, 'download'])->name('staff.payroll.download');
             Route::get('/staff/payrolls/{employeePayroll}/download', [EmployeePayrollController::class, 'downloadFinalized'])->name('staff.payrolls.download');
+            Route::get('/staff/payrolls/{employeePayroll}/view', [EmployeePayrollController::class, 'viewFinalized'])->name('staff.payrolls.view');
             Route::delete('/staff/payrolls/{employeePayroll}', [EmployeePayrollController::class, 'destroy'])->name('staff.payrolls.destroy');
             Route::put('/staff/{employee}', [EmployeeController::class, 'update'])->name('staff.update');
             Route::delete('/staff/{employee}', [EmployeeController::class, 'destroy'])->name('staff.destroy');

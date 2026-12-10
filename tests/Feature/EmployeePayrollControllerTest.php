@@ -34,6 +34,7 @@ class EmployeePayrollControllerTest extends TestCase
         $this->post("/backoffice/staff/{$employee->id}/payroll")->assertRedirect(route('login'));
         $this->post("/backoffice/staff/{$employee->id}/payroll/finalize")->assertRedirect(route('login'));
         $this->get("/backoffice/staff/{$employee->id}/payroll/download")->assertRedirect(route('login'));
+        $this->get("/backoffice/staff/payrolls/{$payroll->id}/view")->assertRedirect(route('login'));
         $this->delete("/backoffice/staff/payrolls/{$payroll->id}")->assertRedirect(route('login'));
     }
 
@@ -50,6 +51,10 @@ class EmployeePayrollControllerTest extends TestCase
             ->assertForbidden();
 
         $payroll = EmployeePayroll::factory()->create(['employee_id' => $employee->id]);
+
+        $this->actingAsEmployee($employee)
+            ->get("/backoffice/staff/payrolls/{$payroll->id}/view")
+            ->assertForbidden();
 
         $this->actingAsEmployee($employee)
             ->delete("/backoffice/staff/payrolls/{$payroll->id}")
@@ -648,6 +653,17 @@ class EmployeePayrollControllerTest extends TestCase
         );
         $this->assertStringStartsWith('%PDF', $download->getContent());
         $this->assertSame('1000.00', $saved->refresh()->snapshot['payroll']['net']);
+
+        $view = $this->actingAsEmployee()->get("/backoffice/staff/payrolls/{$saved->id}/view");
+        $view->assertOk();
+        $view->assertHeader('content-type', 'application/pdf');
+        $disposition = (string) $view->headers->get('content-disposition');
+        $this->assertStringStartsWith('inline;', $disposition);
+        $this->assertStringContainsString(
+            'payroll-'.$employee->employee_number.'-2026-10-01.pdf',
+            $disposition,
+        );
+        $this->assertStringStartsWith('%PDF', $view->getContent());
     }
 
     public function test_approved_cash_advance_is_deducted_on_the_payslip(): void

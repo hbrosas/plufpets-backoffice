@@ -89,6 +89,16 @@ class EmployeePayrollController extends Controller
 
     public function downloadFinalized(EmployeePayroll $employeePayroll): Response
     {
+        return $this->finalizedPdf($employeePayroll, inline: false);
+    }
+
+    public function viewFinalized(EmployeePayroll $employeePayroll): Response
+    {
+        return $this->finalizedPdf($employeePayroll, inline: true);
+    }
+
+    private function finalizedPdf(EmployeePayroll $employeePayroll, bool $inline): Response
+    {
         $snapshot = $employeePayroll->snapshot;
         $employeePayroll->loadMissing('employee.profile');
         $employee = $employeePayroll->employee;
@@ -104,22 +114,25 @@ class EmployeePayrollController extends Controller
                 : $employee?->start_date?->toDateString(),
             $snapshot['payroll'],
             'payroll-'.$employeePayroll->employee_number.'-'.$employeePayroll->period_start->toDateString().'.pdf',
+            $inline,
         );
     }
 
     /**
      * @param  array<string, mixed>  $payroll
      */
-    private function pdf(string $name, ?string $jobTitle, ?string $employmentStatus, ?string $dateHired, array $payroll, string $filename): Response
+    private function pdf(string $name, ?string $jobTitle, ?string $employmentStatus, ?string $dateHired, array $payroll, string $filename, bool $inline = false): Response
     {
-        return Pdf::loadView('staff.payroll', [
+        $document = Pdf::loadView('staff.payroll', [
             'employeeName' => $name,
             'jobTitle' => $jobTitle,
             'employmentStatus' => $employmentStatus,
             'dateHired' => $dateHired,
             'payroll' => $payroll,
             'letterhead' => Business::current()?->letterhead() ?? [],
-        ])->download($filename);
+        ]);
+
+        return $inline ? $document->stream($filename) : $document->download($filename);
     }
 
     private function removeFromCompletedRun(Request $request, int $payrollId): void

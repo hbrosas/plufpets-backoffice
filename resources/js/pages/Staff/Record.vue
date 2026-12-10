@@ -525,7 +525,7 @@ function deletePayroll(payroll) {
                         <tr class="border-b border-mist dark:border-white/10">
                             <th class="px-4 py-3 font-medium">Period</th>
                             <th class="px-4 py-3 font-medium">Net</th>
-                            <th class="px-4 py-3 font-medium"><span class="sr-only">Download</span></th>
+                            <th class="px-4 py-3 font-medium"><span class="sr-only">Actions</span></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -536,7 +536,8 @@ function deletePayroll(payroll) {
                             <td class="px-4 py-3">{{ formatDate(payroll.period_start) }} – {{ formatDate(payroll.period_end) }}</td>
                             <td class="px-4 py-3 font-medium">{{ formatPeso(payroll.net) }}</td>
                             <td class="px-4 py-3 text-right">
-                                <a class="font-medium text-pine dark:text-sand" :href="`/backoffice/staff/payrolls/${payroll.id}/download`">Download</a>
+                                <a class="font-medium text-pine dark:text-sand" :href="`/backoffice/staff/payrolls/${payroll.id}/view`" rel="noopener noreferrer" target="_blank">View</a>
+                                <a class="ml-3 font-medium text-pine dark:text-sand" :href="`/backoffice/staff/payrolls/${payroll.id}/download`">Download</a>
                                 <button class="ml-3 font-medium text-danger" type="button" @click="deletePayroll(payroll)">
                                     Delete
                                 </button>
