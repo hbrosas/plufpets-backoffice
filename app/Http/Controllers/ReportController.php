@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ReportRangeRequest;
+use App\Models\Branch;
 use App\Support\EmployeeSession;
 use App\Support\PeriodReports;
 use App\Support\ReportExport;
@@ -15,12 +16,24 @@ class ReportController extends Controller
 {
     public function sales(ReportRangeRequest $request, PeriodReports $reports): Response
     {
-        return $this->page($request, 'Reports/Sales', 'sales', $reports->sales($request->period()));
+        $branchId = $request->branchId();
+
+        return Inertia::render('Reports/Sales', [
+            'filters' => [
+                ...$request->period()->toArray(),
+                'branch_id' => $branchId ?? '',
+            ],
+            'branches' => Branch::query()->operational()->orderBy('name')->get(['id', 'name'])->map(fn (Branch $branch): array => [
+                'id' => $branch->id,
+                'name' => $branch->name,
+            ])->all(),
+            'sales' => $reports->sales($request->period(), $branchId),
+        ]);
     }
 
     public function exportSales(ReportRangeRequest $request, ReportExport $export): StreamedResponse
     {
-        return $export->sales($request->period());
+        return $export->sales($request->period(), $request->branchId());
     }
 
     public function commissions(ReportRangeRequest $request, ShopReports $reports): Response

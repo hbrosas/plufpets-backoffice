@@ -15,15 +15,20 @@ const props = defineProps({
         type: Object,
         required: true,
     },
+    branches: {
+        type: Array,
+        default: null,
+    },
 });
 
 const form = useForm({
     preset: props.filters.preset,
     from: props.filters.from,
     to: props.filters.to,
+    branch_id: props.filters.branch_id ?? '',
 });
 
-const error = computed(() => form.errors.preset || form.errors.from || form.errors.to || '');
+const error = computed(() => form.errors.preset || form.errors.from || form.errors.to || form.errors.branch_id || '');
 
 const exportHref = computed(() => {
     const params = new URLSearchParams();
@@ -37,6 +42,10 @@ const exportHref = computed(() => {
         params.set('to', props.filters.to);
     }
 
+    if (props.branches && props.filters.branch_id) {
+        params.set('branch_id', String(props.filters.branch_id));
+    }
+
     return `${props.exportUrl}?${params.toString()}`;
 });
 
@@ -46,6 +55,7 @@ watch(
         form.preset = value.preset;
         form.from = value.from;
         form.to = value.to;
+        form.branch_id = value.branch_id ?? '';
     },
 );
 
@@ -55,6 +65,7 @@ function apply() {
             preset: data.preset,
             from: data.preset === 'custom' ? data.from : null,
             to: data.preset === 'custom' ? data.to : null,
+            ...(props.branches === null ? {} : { branch_id: data.branch_id === '' ? null : data.branch_id }),
         }))
         .get(props.action, {
             preserveState: true,
@@ -76,6 +87,18 @@ function apply() {
             <option value="month">This month</option>
             <option value="year">This year</option>
             <option value="custom">Custom</option>
+        </select>
+        <label v-if="branches" class="sr-only" for="report-branch">Branch</label>
+        <select
+            v-if="branches"
+            id="report-branch"
+            v-model="form.branch_id"
+            class="h-10 w-full max-w-full rounded-xl border border-mist bg-white pr-10 pl-3 text-sm outline-none transition focus:border-pine sm:w-auto sm:max-w-48 dark:border-white/15 dark:bg-ink"
+        >
+            <option value="">All branches</option>
+            <option v-for="branch in branches" :key="branch.id" :value="branch.id">
+                {{ branch.name }}
+            </option>
         </select>
         <label v-if="form.preset === 'custom'" class="sr-only" for="report-from">From</label>
         <input

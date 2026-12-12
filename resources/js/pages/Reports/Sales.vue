@@ -2,12 +2,14 @@
 import { Head } from '@inertiajs/vue3';
 import ReportPeriodFilter from '../../components/ReportPeriodFilter.vue';
 import ReportTable from '../../components/ReportTable.vue';
+import SalesBarChart from '../../components/SalesBarChart.vue';
 import AdminLayout from '../../layouts/AdminLayout.vue';
 
 defineOptions({ layout: AdminLayout });
 
 defineProps({
     filters: { type: Object, required: true },
+    branches: { type: Array, required: true },
     sales: { type: Object, required: true },
 });
 </script>
@@ -16,10 +18,11 @@ defineProps({
     <Head title="Sales report" />
 
     <Teleport defer to="#admin-header-actions">
-        <ReportPeriodFilter action="/backoffice/reports/sales" export-url="/backoffice/reports/sales/export" :filters="filters" />
+        <ReportPeriodFilter action="/backoffice/reports/sales" export-url="/backoffice/reports/sales/export" :branches="branches" :filters="filters" />
     </Teleport>
 
     <div class="mx-auto flex w-full max-w-6xl flex-col gap-6">
+        <SalesBarChart :chart="sales.chart" />
         <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <article v-for="card in [
                 ['Gross', sales.summary.gross],

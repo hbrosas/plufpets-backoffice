@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Enums\CatalogItemType;
 use App\Enums\PurchaseOrderStatus;
+use App\Models\Branch;
 use App\Models\PosOpenOrder;
 use App\Models\PosSale;
 use App\Models\PosSaleItem;
@@ -21,23 +22,28 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportExport
 {
-    public function sales(ReportPeriod $period): StreamedResponse
+    public function sales(ReportPeriod $period, ?int $branchId = null): StreamedResponse
     {
-        $report = (new PeriodReports)->complete()->sales($period);
+        $report = (new PeriodReports)->complete()->sales($period, $branchId);
+        $summary = [
+            'Gross' => $report['summary']['gross'],
+            'Discounts' => $report['summary']['discounts'],
+            'Net' => $report['summary']['net'],
+            'Tax' => $report['summary']['tax'],
+            'Collected' => $report['summary']['collected'],
+            'Refunds' => $report['summary']['refunds'],
+            'Receipts' => $report['summary']['receipts'],
+            'Services' => $report['summary']['services'],
+        ];
+
+        if ($branchId !== null) {
+            $summary = ['Branch' => (string) Branch::query()->whereKey($branchId)->value('name')] + $summary;
+        }
 
         return $this->download('Sales report', 'sales', $period, [
-            $this->pairs('Summary', [
-                'Gross' => $report['summary']['gross'],
-                'Discounts' => $report['summary']['discounts'],
-                'Net' => $report['summary']['net'],
-                'Tax' => $report['summary']['tax'],
-                'Collected' => $report['summary']['collected'],
-                'Refunds' => $report['summary']['refunds'],
-                'Receipts' => $report['summary']['receipts'],
-                'Services' => $report['summary']['services'],
-            ]),
-            $this->receipts($period),
-            $this->saleLines($period),
+            $this->pairs('Summary', $summary),
+            $this->receipts($period, $branchId),
+            $this->saleLines($period, $branchId),
             $this->columns('By day', ['Day', 'Receipts', 'Sales'], $report['days'], ['name', 'receipts', 'total']),
             $this->columns('By hour', ['Hour', 'Receipts', 'Sales'], $report['hours'], ['name', 'receipts', 'total']),
             $this->columns('By category', ['Category', 'Qty', 'Sales'], $report['categories'], ['name', 'quantity', 'total']),
@@ -198,11 +204,12 @@ class ReportExport
     /**
      * @return array{0: string, 1: list<string>, 2: list<list<string|int|float|null>>}
      */
-    private function receipts(ReportPeriod $period): array
+    private function receipts(ReportPeriod $period, ?int $branchId = null): array
     {
         $rows = PosSale::query()
             ->with('branch:id,name')
             ->whereBetween('sold_at', [$period->from, $period->to])
+            ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
             ->orderBy('sold_at')
             ->orderBy('id')
             ->get()
@@ -238,7 +245,7 @@ class ReportExport
     /**
      * @return array{0: string, 1: list<string>, 2: list<list<string|int|float|null>>}
      */
-    private function saleLines(ReportPeriod $period): array
+    private function saleLines(ReportPeriod $period, ?int $branchId = null): array
     {
         $rows = PosSaleItem::query()
             ->join('pos_sales', 'pos_sales.id', '=', 'pos_sale_items.pos_sale_id')
@@ -247,6 +254,7 @@ class ReportExport
             ->leftJoin('catalog_items', 'catalog_items.id', '=', 'catalog_item_variants.catalog_item_id')
             ->leftJoin('categories', 'categories.id', '=', 'catalog_items.category_id')
             ->whereBetween('pos_sales.sold_at', [$period->from, $period->to])
+            ->when($branchId !== null, fn ($query) => $query->where('pos_sales.branch_id', $branchId))
             ->orderBy('pos_sales.sold_at')
             ->orderBy('pos_sale_items.id')
             ->get([

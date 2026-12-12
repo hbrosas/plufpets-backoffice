@@ -348,6 +348,77 @@ class ReportControllerTest extends TestCase
                 ->where('report.employees.0.lines.1.commission', '₱8.00'));
     }
 
+    public function test_sales_report_limits_totals_and_the_chart_to_the_chosen_branch(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-06-15 04:00:00', 'UTC'));
+
+        $makati = Branch::factory()->create(['name' => 'Makati']);
+        $bgc = Branch::factory()->create(['name' => 'BGC']);
+        $makatiSale = $this->sale($makati, '2026-06-15 01:00:00', 100);
+        $makatiSale->update(['number' => 'R-MAKATI']);
+        $earlier = $this->sale($makati, '2026-06-10 01:00:00', 25);
+        $earlier->update(['number' => 'R-EARLIER']);
+        $bgcSale = $this->sale($bgc, '2026-06-14 01:00:00', 40);
+        $bgcSale->update(['number' => 'R-BGC']);
+
+        $this->actingAsEmployee($this->employeeWith(['sales.view']))
+            ->get('/backoffice/reports/sales?preset=month&branch_id='.$makati->id)
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Reports/Sales')
+                ->where('filters.branch_id', $makati->id)
+                ->where('branches.0.name', 'BGC')
+                ->where('branches.1.name', 'Makati')
+                ->where('sales.summary.collected', '₱125.00')
+                ->where('sales.summary.receipts', 2)
+                ->where('sales.chart.title', 'Sales by day')
+                ->where('sales.chart.points', function ($points) {
+                    $points = collect($points);
+
+                    return $points->count() === 30
+                        && $points->first()['name'] === 'Jun 1'
+                        && $points->last()['name'] === 'Jun 30'
+                        && $points->firstWhere('name', 'Jun 10')['total'] === '₱25.00'
+                        && $points->firstWhere('name', 'Jun 14')['total'] === '₱0.00'
+                        && $points->firstWhere('name', 'Jun 15')['total'] === '₱100.00'
+                        && $points->firstWhere('name', 'Jun 15')['receipts'] === 1;
+                }));
+
+        $this->actingAsEmployee($this->employeeWith(['sales.view'], 'Day Chart', '30021'))
+            ->get('/backoffice/reports/sales?preset=day&branch_id='.$makati->id)
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('sales.summary.collected', '₱100.00')
+                ->where('sales.chart.title', 'Sales by hour')
+                ->where('sales.chart.points', function ($points) {
+                    $points = collect($points);
+
+                    return $points->count() === 24
+                        && $points->firstWhere('name', '9 AM')['total'] === '₱100.00'
+                        && $points->firstWhere('name', '9 AM')['receipts'] === 1
+                        && $points->firstWhere('name', '8 AM')['total'] === '₱0.00';
+                }));
+
+        $export = $this->actingAsEmployee($this->employeeWith(['sales.view'], 'Export Chart', '30022'))
+            ->get('/backoffice/reports/sales/export?preset=month&branch_id='.$makati->id);
+
+        $export->assertOk();
+        $csv = $export->streamedContent();
+        $this->assertStringContainsString('Makati', $csv);
+        $this->assertStringContainsString('R-MAKATI', $csv);
+        $this->assertStringContainsString('R-EARLIER', $csv);
+        $this->assertStringNotContainsString('R-BGC', $csv);
+    }
+
+    public function test_sales_report_rejects_an_unknown_branch(): void
+    {
+        $this->actingAsEmployee($this->employeeWith(['sales.view']))
+            ->from('/backoffice/reports/sales')
+            ->get('/backoffice/reports/sales?preset=month&branch_id=999999')
+            ->assertRedirect('/backoffice/reports/sales')
+            ->assertSessionHasErrors(['branch_id' => 'Choose a branch.']);
+    }
+
     public function test_sales_export_includes_receipts_lines_and_totals(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-06-15 04:00:00', 'UTC'));

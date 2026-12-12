@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Support\ReportPeriod;
+use App\Support\TestingMode;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -37,6 +38,7 @@ class ReportRangeRequest extends FormRequest
                     }
                 },
             ],
+            'branch_id' => ['nullable', 'integer', TestingMode::existsBranch()],
         ];
     }
 
@@ -50,7 +52,16 @@ class ReportRangeRequest extends FormRequest
             'from.required_if' => 'Choose a start date.',
             'to.required_if' => 'Choose an end date.',
             'to.after_or_equal' => 'Choose an end date on or after the start date.',
+            'branch_id.integer' => 'Choose a branch.',
+            'branch_id.exists' => 'Choose a branch.',
         ];
+    }
+
+    public function branchId(): ?int
+    {
+        $branchId = $this->validated('branch_id');
+
+        return $branchId === null ? null : (int) $branchId;
     }
 
     public function period(): ReportPeriod
@@ -68,6 +79,7 @@ class ReportRangeRequest extends FormRequest
             'preset' => $this->string('preset')->trim()->toString() ?: 'month',
             'from' => $this->string('from')->trim()->toString() ?: null,
             'to' => $this->string('to')->trim()->toString() ?: null,
+            'branch_id' => $this->filled('branch_id') ? $this->input('branch_id') : null,
         ]);
     }
 }

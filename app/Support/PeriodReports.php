@@ -34,11 +34,11 @@ class PeriodReports
     /**
      * @return array<string, mixed>
      */
-    public function sales(ReportPeriod $period): array
+    public function sales(ReportPeriod $period, ?int $branchId = null): array
     {
-        $sales = $this->periodSales($period);
+        $sales = $this->periodSales($period, $branchId);
         $sold = $sales->whereNull('refunded_at');
-        $items = $this->soldItems($period);
+        $items = $this->soldItems($period, $branchId);
 
         $gross = $items->sum(fn (object $item): float => (float) $item->unit_price * (int) $item->quantity);
         $discounts = $items->sum(fn (object $item): float => max(0, ((float) $item->unit_price * (int) $item->quantity) - (float) $item->line_total));
@@ -61,6 +61,7 @@ class PeriodReports
             'cashiers' => $this->saleGroups($sold, 'sold_by_name'),
             'branches' => $this->branchRows($sold),
             'payments' => $this->saleGroups($sold, 'payment_method_name'),
+            'chart' => $this->chart($sold, $period),
         ];
     }
 
@@ -409,18 +410,19 @@ class PeriodReports
     /**
      * @return Collection<int, PosSale>
      */
-    private function periodSales(ReportPeriod $period): Collection
+    private function periodSales(ReportPeriod $period, ?int $branchId = null): Collection
     {
         return PosSale::query()
             ->with('branch:id,name')
             ->whereBetween('sold_at', [$period->from, $period->to])
+            ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
             ->get();
     }
 
     /**
      * @return Collection<int, object>
      */
-    private function soldItems(ReportPeriod $period): Collection
+    private function soldItems(ReportPeriod $period, ?int $branchId = null): Collection
     {
         return PosSaleItem::query()
             ->join('pos_sales', 'pos_sales.id', '=', 'pos_sale_items.pos_sale_id')
@@ -429,6 +431,7 @@ class PeriodReports
             ->leftJoin('categories', 'categories.id', '=', 'catalog_items.category_id')
             ->whereNull('pos_sales.refunded_at')
             ->whereBetween('pos_sales.sold_at', [$period->from, $period->to])
+            ->when($branchId !== null, fn ($query) => $query->where('pos_sales.branch_id', $branchId))
             ->get([
                 'pos_sale_items.pos_sale_id',
                 'pos_sale_items.catalog_item_variant_id',
@@ -444,6 +447,83 @@ class PeriodReports
                 $item->category = $item->category ?: 'Uncategorized';
                 $item->product = $item->catalog_name ?: ($item->product ?: 'Unknown product');
             });
+    }
+
+    /**
+     * Daily bars for a range, and hourly bars when the range is a single day.
+     *
+     * @param  Collection<int, PosSale>  $sales
+     * @return array{title: string, points: list<array{name: string, receipts: int, amount: float, total: string}>}
+     */
+    private function chart(Collection $sales, ReportPeriod $period): array
+    {
+        $start = $period->from->timezone(ReportPeriod::ZONE)->startOfDay();
+        $end = $period->to->timezone(ReportPeriod::ZONE)->startOfDay();
+
+        if ($start->equalTo($end)) {
+            return [
+                'title' => 'Sales by hour',
+                'points' => $this->hourPoints($sales),
+            ];
+        }
+
+        return [
+            'title' => 'Sales by day',
+            'points' => $this->dayPoints($sales, $start, $end),
+        ];
+    }
+
+    /**
+     * @param  Collection<int, PosSale>  $sales
+     * @return list<array{name: string, receipts: int, amount: float, total: string}>
+     */
+    private function dayPoints(Collection $sales, CarbonImmutable $start, CarbonImmutable $end): array
+    {
+        $grouped = $sales->groupBy(fn (PosSale $sale): string => $sale->sold_at?->timezone(ReportPeriod::ZONE)->toDateString() ?? '');
+        $points = [];
+        $cursor = $start;
+
+        while ($cursor->lessThanOrEqualTo($end)) {
+            $points[] = $this->chartPoint($cursor->format('M j'), $grouped->get($cursor->toDateString(), collect()));
+            $cursor = $cursor->addDay();
+        }
+
+        return $points;
+    }
+
+    /**
+     * @param  Collection<int, PosSale>  $sales
+     * @return list<array{name: string, receipts: int, amount: float, total: string}>
+     */
+    private function hourPoints(Collection $sales): array
+    {
+        $grouped = $sales->groupBy(fn (PosSale $sale): string => $sale->sold_at?->timezone(ReportPeriod::ZONE)->format('G') ?? '');
+        $points = [];
+
+        for ($hour = 0; $hour < 24; $hour++) {
+            $points[] = $this->chartPoint(
+                CarbonImmutable::parse('2026-01-01', ReportPeriod::ZONE)->setHour($hour)->format('g A'),
+                $grouped->get((string) $hour, collect()),
+            );
+        }
+
+        return $points;
+    }
+
+    /**
+     * @param  Collection<int, PosSale>  $rows
+     * @return array{name: string, receipts: int, amount: float, total: string}
+     */
+    private function chartPoint(string $name, Collection $rows): array
+    {
+        $amount = round((float) $rows->sum('total'), 2);
+
+        return [
+            'name' => $name,
+            'receipts' => $rows->count(),
+            'amount' => $amount,
+            'total' => Peso::format($amount),
+        ];
     }
 
     /**
