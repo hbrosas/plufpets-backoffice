@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\DeleteEmployeePayrolls;
 use App\Actions\GeneratePayroll;
+use App\Enums\HolidayPayType;
 use App\Enums\PayrollFilingStatus;
 use App\Enums\PayrollFilingType;
 use App\Http\Requests\DownloadPayrollRunRequest;
@@ -270,13 +271,15 @@ class RunPayrollController extends Controller
 
                 return $day;
             }, PayrollCalendar::days($start, $end, $holidays)),
+            'holiday_pay_types' => HolidayPayType::options(),
             'holidays' => $holidays->map(fn (Holiday $holiday): array => [
                 'id' => $holiday->id,
                 'name' => $holiday->name,
                 'date' => $holiday->date->toDateString(),
+                'type' => $holiday->type->value,
                 'type_label' => $holiday->type->label(),
             ])->all(),
-            'employees' => $employees->map(function (Employee $employee) use ($items, $workedDates): array {
+            'employees' => $employees->map(function (Employee $employee) use ($items, $workedDates, $holidays): array {
                 $item = $items[$employee->id];
 
                 return [
@@ -285,6 +288,14 @@ class RunPayrollController extends Controller
                     'employee_number' => $employee->employee_number,
                     'days_worked' => count($workedDates),
                     'worked_dates' => $workedDates,
+                    'holiday_pays' => $holidays->map(fn (Holiday $holiday): array => [
+                        'id' => $holiday->id,
+                        'pay_type' => HolidayPayType::defaultFor(
+                            $holiday->type,
+                            in_array($holiday->date->toDateString(), $workedDates, true),
+                        )->value,
+                        'percent' => '',
+                    ])->all(),
                     'overnight_nights' => $item['overnight_nights'],
                     'commissions' => $this->moneyRows($item['commissions']),
                     'commission_total' => Peso::format($this->sumMoney(array_column($item['commissions'], 'amount'))),
@@ -476,6 +487,10 @@ class RunPayrollController extends Controller
                 'adjustments' => $row['adjustments'] ?? [],
             ];
 
+            if (array_key_exists('holiday_pays', $row)) {
+                $input['holiday_pays'] = $row['holiday_pays'];
+            }
+
             if (array_key_exists('cash_advance_ids', $row)) {
                 $input['cash_advance_ids'] = $row['cash_advance_ids'];
             }
@@ -506,6 +521,10 @@ class RunPayrollController extends Controller
                 'worked_holiday_ids' => array_map(intval(...), $row['worked_holiday_ids'] ?? []),
                 'adjustments' => array_values($row['adjustments'] ?? []),
             ];
+
+            if (array_key_exists('holiday_pays', $row)) {
+                $draft['holiday_pays'] = array_values($row['holiday_pays']);
+            }
 
             if (array_key_exists('cash_advance_ids', $row)) {
                 $draft['cash_advance_ids'] = array_map(intval(...), $row['cash_advance_ids']);

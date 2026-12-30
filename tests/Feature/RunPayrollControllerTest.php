@@ -156,6 +156,9 @@ class RunPayrollControllerTest extends TestCase
                         && $days->firstWhere('date', '2026-11-02')['holiday']['name'] === 'All Souls Day'
                         && $days->firstWhere('date', '2026-11-02')['holiday']['type_label'] === 'Regular';
                 })
+                ->where('prepared.holiday_pay_types.0.value', '0')
+                ->where('prepared.holiday_pay_types.4.value', '200')
+                ->where('prepared.holidays.0.date', '2026-11-02')
                 ->where('prepared.employees', function (mixed $employees) use ($mina, $leo): bool {
                     $employees = collect($employees)->keyBy('id');
                     $first = $employees[$mina->id];
@@ -163,6 +166,7 @@ class RunPayrollControllerTest extends TestCase
 
                     return $first['days_worked'] === 5
                         && $first['worked_dates'] === ['2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06', '2026-11-07']
+                        && $first['holiday_pays'][0]['pay_type'] === '100'
                         && $first['overnight_nights'] === 2
                         && $first['commissions'][0]['name'] === 'Commissions — BGC'
                         && $first['commissions'][0]['amount'] === '25.00'
@@ -443,6 +447,95 @@ class RunPayrollControllerTest extends TestCase
                 ->where('preview.draft.0.worked_dates', ['2026-11-01', '2026-11-03'])
                 ->where('preview.employees.0.preview_html', fn (mixed $html): bool => is_string($html)
                     && preg_match('/No\. of days worked<\/th>\s*<td>2<\/td>/', $html) === 1));
+    }
+
+    public function test_preview_uses_the_holiday_pay_type_chosen_for_each_employee(): void
+    {
+        $mina = $this->employeeWithPay('Mina Cruz');
+        $leo = $this->employeeWithPay('Leo Santos');
+        $christmas = Holiday::factory()->create([
+            'date' => '2026-12-25',
+            'name' => 'Christmas Day',
+            'type' => HolidayType::Regular,
+        ]);
+        $minaAttendance = $this->attendance($mina, days: '0');
+        $minaAttendance['worked_holiday_ids'] = [$christmas->id];
+        $minaAttendance['holiday_pays'] = [
+            ['id' => $christmas->id, 'pay_type' => '200'],
+        ];
+        $leoAttendance = $this->attendance($leo, days: '0');
+        $leoAttendance['worked_holiday_ids'] = [$christmas->id];
+        $leoAttendance['holiday_pays'] = [
+            ['id' => $christmas->id, 'pay_type' => '130'],
+        ];
+
+        $this->actingAsEmployee()
+            ->post(route('staff.payroll.preview'), [
+                'period_start' => '2026-12-25',
+                'period_end' => '2026-12-25',
+                'deduct_government' => false,
+                'employees' => [$minaAttendance, $leoAttendance],
+            ])
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('preview.employees.0.net', '1000.00')
+                ->where('preview.employees.1.net', '650.00')
+                ->where('preview.draft.0.holiday_pays.0.pay_type', '200')
+                ->where('preview.draft.1.holiday_pays.0.pay_type', '130')
+                ->where('preview.employees.0.preview_html', fn (mixed $html): bool => is_string($html)
+                    && str_contains($html, '>2.00<')));
+    }
+
+    public function test_preview_accepts_a_custom_holiday_pay_percent(): void
+    {
+        $employee = $this->employeeWithPay('Mina Cruz');
+        $holiday = Holiday::factory()->create([
+            'date' => '2026-12-25',
+            'name' => 'Christmas Day',
+            'type' => HolidayType::Regular,
+        ]);
+        $attendance = $this->attendance($employee, days: '0');
+        $attendance['worked_holiday_ids'] = [$holiday->id];
+        $attendance['holiday_pays'] = [
+            ['id' => $holiday->id, 'pay_type' => 'custom', 'percent' => '175'],
+        ];
+
+        $this->actingAsEmployee()
+            ->post(route('staff.payroll.preview'), [
+                'period_start' => '2026-12-25',
+                'period_end' => '2026-12-25',
+                'deduct_government' => false,
+                'employees' => [$attendance],
+            ])
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('preview.employees.0.net', '875.00'));
+    }
+
+    public function test_preview_rejects_an_unknown_holiday_pay_type(): void
+    {
+        $employee = $this->employeeWithPay('Mina Cruz');
+        $holiday = Holiday::factory()->create([
+            'date' => '2026-12-25',
+            'name' => 'Christmas Day',
+            'type' => HolidayType::Regular,
+        ]);
+        $attendance = $this->attendance($employee, days: '0');
+        $attendance['holiday_pays'] = [
+            ['id' => $holiday->id, 'pay_type' => '175'],
+        ];
+
+        $this->actingAsEmployee()
+            ->from(route('staff.payroll.run'))
+            ->post(route('staff.payroll.preview'), [
+                'period_start' => '2026-12-25',
+                'period_end' => '2026-12-25',
+                'employees' => [$attendance],
+            ])
+            ->assertRedirect(route('staff.payroll.run'))
+            ->assertSessionHasErrors([
+                'employees.0.holiday_pays.0.pay_type' => 'Choose a holiday pay type.',
+            ]);
     }
 
     public function test_preview_rejects_a_duplicate_worked_day(): void

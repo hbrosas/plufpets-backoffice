@@ -65,6 +65,10 @@ class StorePayrollRunRequest extends FormRequest
                 'adjustments' => $row['adjustments'] ?? [],
             ];
 
+            if (array_key_exists('holiday_pays', $employee) || array_key_exists('holiday_pays', $row)) {
+                $preparedRow['holiday_pays'] = $row['holiday_pays'] ?? [];
+            }
+
             if (is_array($employee['worked_dates'] ?? null)) {
                 $preparedRow['worked_dates'] = array_values($employee['worked_dates']);
             }
@@ -108,6 +112,7 @@ class StorePayrollRunRequest extends FormRequest
         // Distinct on this nested key compares every employee together, so one
         // marked holiday would block the same holiday for everyone else.
         $rules['employees.*.worked_holiday_ids.*'] = ['integer', 'exists:holidays,id'];
+        $rules['employees.*.holiday_pays.*.id'] = ['required', 'integer', 'exists:holidays,id'];
         $rules['employees.*.worked_dates'] = ['sometimes', 'array', 'max:31'];
         $rules['employees.*.worked_dates.*'] = ['date', 'after_or_equal:period_start', 'before_or_equal:period_end'];
         $rules['employees.*.cash_advance_ids'] = ['sometimes', 'array'];
@@ -140,6 +145,7 @@ class StorePayrollRunRequest extends FormRequest
             'employees.*.worked_dates.*.before_or_equal' => 'Choose a day inside this payroll period.',
             'employees.*.cash_advance_ids.array' => 'Choose an open cash advance for this employee.',
             'employees.*.cash_advance_ids.*.integer' => 'Choose an open cash advance for this employee.',
+            'employees.*.holiday_pays.*.id.distinct' => 'Each holiday can only have one pay type.',
         ];
 
         foreach (PayrollRules::messages() as $key => $message) {

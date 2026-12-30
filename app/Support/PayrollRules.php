@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\HolidayPayType;
 use App\Enums\PayrollFilingStatus;
 use App\Enums\PayrollFilingType;
 use App\Models\Employee;
@@ -30,7 +31,46 @@ class PayrollRules
         $input['overnight_nights'] = ($input['overnight_nights'] ?? '') === '' ? '0' : $input['overnight_nights'];
         $input['adjustments'] = self::adjustments($input['adjustments'] ?? []);
 
+        if (array_key_exists('holiday_pays', $input)) {
+            $input['holiday_pays'] = self::holidayPays($input['holiday_pays']);
+        }
+
         return $input;
+    }
+
+    /**
+     * @return list<array{id: int, pay_type: string, percent: mixed}>
+     */
+    public static function holidayPays(mixed $rows): array
+    {
+        if (! is_array($rows)) {
+            return [];
+        }
+
+        $prepared = [];
+
+        foreach ($rows as $key => $row) {
+            if (! is_array($row)) {
+                $prepared[] = [
+                    'id' => is_numeric($key) ? (int) $key : 0,
+                    'pay_type' => is_string($row) || is_numeric($row) ? (string) $row : '',
+                    'percent' => null,
+                ];
+
+                continue;
+            }
+
+            $percent = $row['percent'] ?? null;
+            $percent = ($percent === '' || $percent === null) ? null : $percent;
+
+            $prepared[] = [
+                'id' => (int) ($row['id'] ?? (is_numeric($key) ? $key : 0)),
+                'pay_type' => (string) ($row['pay_type'] ?? ''),
+                'percent' => $percent,
+            ];
+        }
+
+        return $prepared;
     }
 
     /**
@@ -84,6 +124,10 @@ class PayrollRules
             'deduct_government' => ['required', 'boolean'],
             'worked_holiday_ids' => ['present', 'array'],
             'worked_holiday_ids.*' => ['integer', 'distinct', 'exists:holidays,id'],
+            'holiday_pays' => ['sometimes', 'array'],
+            'holiday_pays.*.id' => ['required', 'integer', 'distinct', 'exists:holidays,id'],
+            'holiday_pays.*.pay_type' => ['required', Rule::enum(HolidayPayType::class)],
+            'holiday_pays.*.percent' => ['nullable', 'required_if:holiday_pays.*.pay_type,'.HolidayPayType::Custom->value, 'numeric', 'min:0', 'max:1000', 'decimal:0,2'],
             'adjustments' => ['present', 'array', 'max:20'],
             'adjustments.*.name' => ['required', 'string', 'max:255'],
             'adjustments.*.side' => ['required', Rule::in(['earning', 'deduction'])],
@@ -123,6 +167,16 @@ class PayrollRules
             'overnight_nights.max' => 'Overnight nights cannot be more than 31.',
             'worked_holiday_ids.*.exists' => 'Choose a holiday on the calendar.',
             'worked_holiday_ids.*.distinct' => 'Each holiday can only be marked once.',
+            'holiday_pays.*.id.required' => 'Choose a holiday on the calendar.',
+            'holiday_pays.*.id.exists' => 'Choose a holiday on the calendar.',
+            'holiday_pays.*.id.distinct' => 'Each holiday can only have one pay type.',
+            'holiday_pays.*.pay_type.required' => 'Choose a holiday pay type.',
+            'holiday_pays.*.pay_type.enum' => 'Choose a holiday pay type.',
+            'holiday_pays.*.percent.required_if' => 'Enter the custom holiday pay percent.',
+            'holiday_pays.*.percent.numeric' => 'Enter the custom holiday pay percent.',
+            'holiday_pays.*.percent.min' => 'Holiday pay cannot be negative.',
+            'holiday_pays.*.percent.max' => 'Holiday pay cannot be more than 1000%.',
+            'holiday_pays.*.percent.decimal' => 'Holiday pay can have at most 2 decimal places.',
             'adjustments.max' => 'A payroll can have at most 20 one-time items.',
             'adjustments.*.name.required' => 'Enter a name for the one-time item.',
             'adjustments.*.side.required' => 'Choose earning or deduction.',
@@ -136,7 +190,7 @@ class PayrollRules
 
     public static function after(Validator $validator): void
     {
-        if ($validator->errors()->hasAny(['period_start', 'period_end', 'days_worked', 'overnight_nights', 'worked_holiday_ids'])) {
+        if ($validator->errors()->hasAny(['period_start', 'period_end', 'days_worked', 'overnight_nights', 'worked_holiday_ids', 'holiday_pays'])) {
             return;
         }
 
@@ -161,6 +215,47 @@ class PayrollRules
 
         $ids = array_map(intval(...), $data['worked_holiday_ids'] ?? []);
 
+        if ($ids !== []) {
+            $outside = Holiday::query()
+                ->whereIn('id', $ids)
+                ->where(function ($query) use ($start, $end): void {
+                    $query->whereDate('date', '<', $start->toDateString())
+                        ->orWhereDate('date', '>', $end->toDateString());
+                })
+                ->exists();
+
+            if ($outside) {
+                $validator->errors()->add('worked_holiday_ids', 'Choose a holiday inside this payroll period.');
+            }
+        }
+
+        foreach ($data['holiday_pays'] ?? [] as $index => $pay) {
+            if (is_array($pay)
+                && ($pay['pay_type'] ?? '') === HolidayPayType::Custom->value
+                && ($pay['percent'] === null || $pay['percent'] === '')) {
+                $validator->errors()->add("holiday_pays.$index.percent", 'Enter the custom holiday pay percent.');
+            }
+        }
+
+        self::assertHolidayPaysInPeriod($validator, $data['holiday_pays'] ?? null, $start, $end, 'holiday_pays');
+    }
+
+    private static function assertHolidayPaysInPeriod(Validator $validator, mixed $rows, Carbon $start, Carbon $end, string $key): void
+    {
+        if (! is_array($rows) || $rows === []) {
+            return;
+        }
+
+        $ids = [];
+
+        foreach ($rows as $row) {
+            if (is_array($row)) {
+                $ids[] = (int) ($row['id'] ?? 0);
+            }
+        }
+
+        $ids = array_values(array_filter($ids));
+
         if ($ids === []) {
             return;
         }
@@ -174,7 +269,7 @@ class PayrollRules
             ->exists();
 
         if ($outside) {
-            $validator->errors()->add('worked_holiday_ids', 'Choose a holiday inside this payroll period.');
+            $validator->errors()->add($key, 'Choose a holiday inside this payroll period.');
         }
     }
 
@@ -295,6 +390,38 @@ class PayrollRules
 
             if (array_intersect($chosen, $outside) !== []) {
                 $validator->errors()->add("employees.$index.worked_holiday_ids", 'Choose a holiday inside this payroll period.');
+            }
+
+            if (array_key_exists('holiday_pays', $row) && ! $validator->errors()->has("employees.$index.holiday_pays")) {
+                $payIds = [];
+
+                foreach ($row['holiday_pays'] as $payIndex => $pay) {
+                    if (! is_array($pay)) {
+                        continue;
+                    }
+
+                    $payIds[] = (int) ($pay['id'] ?? 0);
+
+                    if (($pay['pay_type'] ?? '') === HolidayPayType::Custom->value
+                        && ($pay['percent'] === null || $pay['percent'] === '')) {
+                        $validator->errors()->add(
+                            "employees.$index.holiday_pays.$payIndex.percent",
+                            'Enter the custom holiday pay percent.',
+                        );
+                    }
+                }
+
+                if (count($payIds) !== count(array_unique($payIds))) {
+                    $validator->errors()->add("employees.$index.holiday_pays", 'Each holiday can only have one pay type.');
+                } else {
+                    self::assertHolidayPaysInPeriod(
+                        $validator,
+                        $row['holiday_pays'],
+                        $start,
+                        $end,
+                        "employees.$index.holiday_pays",
+                    );
+                }
             }
 
             if (! array_key_exists('cash_advance_ids', $row) || $validator->errors()->has("employees.$index.cash_advance_ids")) {

@@ -53,6 +53,7 @@ function attendanceRows() {
         overnight_nights: String(employee.overnight_nights ?? '0'),
         worked_holiday_ids: [...(employee.worked_holiday_ids ?? [])],
         worked_dates: [...(employee.worked_dates ?? [])],
+        holiday_pays: holidayPaysFor(employee),
         adjustments: (employee.adjustments ?? []).map((item) => ({ ...item })),
         cash_advance_ids: Array.isArray(employee.cash_advance_ids)
             ? [...employee.cash_advance_ids]
@@ -149,7 +150,7 @@ watch(() => runForm.errors, (errors) => {
         return;
     }
 
-    if (keys.some((key) => /days_worked|late_hours|overtime_hours|overnight_nights|worked_holiday|worked_dates/.test(key))) {
+    if (keys.some((key) => /days_worked|late_hours|overtime_hours|overnight_nights|worked_holiday|worked_dates|holiday_pays/.test(key))) {
         step.value = 2;
 
         return;
@@ -218,13 +219,58 @@ function holidayDates() {
     return new Set((props.prepared?.holidays ?? []).map((holiday) => holiday.date));
 }
 
+function defaultHolidayPayType(holiday, worked) {
+    if (worked) {
+        return holiday.type === 'special' ? '130' : '100';
+    }
+
+    return holiday.type === 'regular' ? '100' : '0';
+}
+
+function holidayPaysFor(employee) {
+    const holidays = props.prepared?.holidays ?? [];
+    const saved = new Map((employee.holiday_pays ?? []).map((pay) => [Number(pay.id), pay]));
+    const worked = new Set(employee.worked_dates ?? []);
+
+    return holidays.map((holiday) => {
+        const current = saved.get(holiday.id);
+
+        return {
+            id: holiday.id,
+            pay_type: current?.pay_type ?? defaultHolidayPayType(holiday, worked.has(holiday.date)),
+            percent: current?.percent ?? '',
+        };
+    });
+}
+
+function holidayPay(employee, holidayId) {
+    return employee.holiday_pays.find((pay) => Number(pay.id) === Number(holidayId));
+}
+
 function toggleWorked(employee, date) {
+    const holiday = (props.prepared?.holidays ?? []).find((item) => item.date === date);
+    const wasWorked = employee.worked_dates.includes(date);
     const index = employee.worked_dates.indexOf(date);
 
     if (index === -1) {
         employee.worked_dates.push(date);
     } else {
         employee.worked_dates.splice(index, 1);
+    }
+
+    if (!holiday) {
+        return;
+    }
+
+    const pay = holidayPay(employee, holiday.id);
+
+    if (!pay || pay.pay_type === 'custom') {
+        return;
+    }
+
+    if (pay.pay_type === defaultHolidayPayType(holiday, wasWorked)) {
+        pay.pay_type = defaultHolidayPayType(holiday, !wasWorked);
+        pay.percent = '';
     }
 }
 
@@ -281,6 +327,7 @@ function applyWorkedDays(employee) {
     employee.days_worked = String(ordinary);
     employee.worked_holiday_ids = holidayIds;
     employee.worked_dates = dates;
+    employee.holiday_pays = holidayPaysFor(employee);
 }
 
 function addAdjustment(index) {
@@ -461,6 +508,51 @@ function openStep(id) {
                 <p v-if="runForm.errors[`employees.${index}.days_worked`]" class="mt-1 text-sm text-danger">{{ runForm.errors[`employees.${index}.days_worked`] }}</p>
                 <p v-if="runForm.errors[`employees.${index}.worked_dates`]" class="mt-1 text-sm text-danger">{{ runForm.errors[`employees.${index}.worked_dates`] }}</p>
                 <p v-if="runForm.errors[`employees.${index}.worked_holiday_ids`]" class="mt-1 text-sm text-danger">{{ runForm.errors[`employees.${index}.worked_holiday_ids`] }}</p>
+                <div v-if="prepared.holidays.length > 0" class="mt-4 flex flex-col gap-3">
+                    <div>
+                        <h3 class="text-sm font-medium">Holiday pay</h3>
+                        <p class="mt-1 text-sm text-ink/60 dark:text-foam/60">Choose the pay type for each holiday. This applies only to this employee.</p>
+                    </div>
+                    <div
+                        v-for="(holiday, holidayIndex) in prepared.holidays"
+                        :key="`${employee.id}-holiday-${holiday.id}`"
+                        class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_10rem_8rem] sm:items-end"
+                    >
+                        <div>
+                            <p class="text-sm font-medium">{{ holiday.name }}</p>
+                            <p class="text-sm text-ink/50 dark:text-foam/50">{{ holiday.date }} · {{ holiday.type_label }}{{ employee.worked_dates.includes(holiday.date) ? ' · Worked' : '' }}</p>
+                        </div>
+                        <label class="flex flex-col gap-2 text-sm">
+                            <span class="font-medium">Pay type</span>
+                            <select
+                                v-if="holidayPay(employee, holiday.id)"
+                                v-model="holidayPay(employee, holiday.id).pay_type"
+                                :class="fieldClass"
+                            >
+                                <option v-for="type in prepared.holiday_pay_types" :key="type.value" :value="type.value">{{ type.label }}</option>
+                            </select>
+                        </label>
+                        <label v-if="holidayPay(employee, holiday.id)?.pay_type === 'custom'" class="flex flex-col gap-2 text-sm">
+                            <span class="font-medium">Percent</span>
+                            <input
+                                v-model="holidayPay(employee, holiday.id).percent"
+                                :class="fieldClass"
+                                inputmode="decimal"
+                                min="0"
+                                max="1000"
+                                step="0.01"
+                                type="number"
+                            />
+                        </label>
+                        <p v-if="runForm.errors[`employees.${index}.holiday_pays.${holidayIndex}.pay_type`]" class="text-sm text-danger sm:col-span-3">
+                            {{ runForm.errors[`employees.${index}.holiday_pays.${holidayIndex}.pay_type`] }}
+                        </p>
+                        <p v-if="runForm.errors[`employees.${index}.holiday_pays.${holidayIndex}.percent`]" class="text-sm text-danger sm:col-span-3">
+                            {{ runForm.errors[`employees.${index}.holiday_pays.${holidayIndex}.percent`] }}
+                        </p>
+                    </div>
+                    <p v-if="runForm.errors[`employees.${index}.holiday_pays`]" class="text-sm text-danger">{{ runForm.errors[`employees.${index}.holiday_pays`] }}</p>
+                </div>
                 <div class="mt-4 grid gap-4 sm:grid-cols-3">
                     <label class="flex flex-col gap-2 text-sm">
                         <span class="font-medium">Overnights</span>

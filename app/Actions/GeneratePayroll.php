@@ -2,6 +2,7 @@
 
 namespace App\Actions;
 
+use App\Enums\HolidayPayType;
 use App\Enums\HolidayType;
 use App\Enums\PayBasis;
 use App\Enums\PayLineKind;
@@ -31,7 +32,8 @@ class GeneratePayroll
      *     regular_holiday_worked: string,
      *     regular_holiday_unworked: string,
      *     special_holiday_worked: string,
-     *     special_holiday_unworked: string
+     *     special_holiday_unworked: string,
+     *     holiday_pay_types: list<array{value: string, label: string}>
      * }
      */
     public static function assumptions(): array
@@ -44,13 +46,15 @@ class GeneratePayroll
             'regular_holiday_unworked' => HolidayType::Regular->unworkedLabel(),
             'special_holiday_worked' => HolidayType::Special->workedLabel(),
             'special_holiday_unworked' => HolidayType::Special->unworkedLabel(),
+            'holiday_pay_types' => HolidayPayType::options(),
         ];
     }
 
     /**
      * Ordinary days are paid from days worked. Holidays in the period are paid separately.
-     * Regular holidays pay 100% of the daily rate whether worked or not, and are exempt
-     * from double pay. Special non-working days pay 130% if worked and nothing if not.
+     * Each holiday uses the pay type chosen for that employee, such as 130% or 200%.
+     * When no pay type is chosen, regular holidays pay 100% of the daily rate whether
+     * worked or not, and special non-working days pay 130% if worked and nothing if not.
      * Overtime on an ordinary day is 125% of the hourly basic rate. Late is a proportionate
      * deduction. Commissions come from unrefunded sales in the Philippine payroll period.
      *
@@ -62,6 +66,7 @@ class GeneratePayroll
      *     overtime_hours: string,
      *     deduct_government: bool|int|string,
      *     worked_holiday_ids?: list<int|string>,
+     *     holiday_pays?: list<array{id: int|string, pay_type: string, percent?: mixed}>,
      *     cash_advance_ids?: list<int|string>
      * }  $input
      * @return array<string, mixed>
@@ -75,6 +80,7 @@ class GeneratePayroll
         $overtime = (float) $input['overtime_hours'];
         $deductGovernment = filter_var($input['deduct_government'], FILTER_VALIDATE_BOOLEAN);
         $workedIds = array_map(intval(...), $input['worked_holiday_ids'] ?? []);
+        $selectedPays = array_key_exists('holiday_pays', $input) ? $input['holiday_pays'] : null;
         $basis = $profile->pay_basis;
         $compensationDaily = 0.0;
         $compensation = [];
@@ -122,7 +128,7 @@ class GeneratePayroll
             ->orderBy('date')
             ->orderBy('id')
             ->get();
-        $holiday = $this->holidayEarning($holidays, $workedIds, $basicDaily);
+        $holiday = $this->holidayEarning($holidays, $workedIds, $basicDaily, $selectedPays);
 
         if ($holiday !== null) {
             $insertAt = $basicIndex === null ? count($compensation) : $basicIndex + 1;
@@ -264,6 +270,7 @@ class GeneratePayroll
             'overnight_nights' => (string) $nights,
             'deduct_government' => $deductGovernment,
             'worked_holiday_ids' => $workedIds,
+            'holiday_pays' => is_array($holiday) ? $holiday['pays'] : [],
             'adjustments' => $adjustments,
             'cash_advance_ids' => $cashAdvanceIds,
             'pay_basis' => $basis->value,
@@ -356,22 +363,39 @@ class GeneratePayroll
     /**
      * @param  Collection<int, Holiday>  $holidays
      * @param  list<int>  $workedIds
-     * @return array{line: array<string, mixed>, cents: int}|null
+     * @param  list<array{id: int|string, pay_type: string, percent?: mixed}>|null  $selectedPays
+     * @return array{line: array<string, mixed>, cents: int, pays: list<array{id: int, name: string, date: string, worked: bool, pay_type: string, percent: string}>}|null
      */
-    private function holidayEarning(Collection $holidays, array $workedIds, float $basicDaily): ?array
+    private function holidayEarning(Collection $holidays, array $workedIds, float $basicDaily, ?array $selectedPays): ?array
     {
         if ($holidays->isEmpty()) {
             return null;
         }
 
+        $chosen = [];
+
+        foreach ($selectedPays ?? [] as $row) {
+            $chosen[(int) $row['id']] = $row;
+        }
+
         $multiplier = 0.0;
         $cents = 0;
+        $pays = [];
 
         foreach ($holidays as $holiday) {
             $worked = in_array($holiday->id, $workedIds, true);
-            $share = $worked ? $holiday->type->workedMultiplier() : $holiday->type->unworkedMultiplier();
+            $resolved = $this->resolveHolidayPay($holiday, $worked, $chosen[$holiday->id] ?? null, $selectedPays !== null);
+            $share = $resolved['multiplier'];
             $multiplier += $share;
             $cents += $this->cents($basicDaily * $share);
+            $pays[] = [
+                'id' => $holiday->id,
+                'name' => $holiday->name,
+                'date' => $holiday->date->toDateString(),
+                'worked' => $worked,
+                'pay_type' => $resolved['pay_type'],
+                'percent' => $resolved['percent'],
+            ];
         }
 
         return [
@@ -385,6 +409,28 @@ class GeneratePayroll
                 'Holiday',
             ),
             'cents' => $cents,
+            'pays' => $pays,
+        ];
+    }
+
+    /**
+     * @param  array{id?: int|string, pay_type?: string, percent?: mixed}|null  $selected
+     * @return array{pay_type: string, percent: string, multiplier: float}
+     */
+    private function resolveHolidayPay(Holiday $holiday, bool $worked, ?array $selected, bool $hasSelection): array
+    {
+        $type = HolidayPayType::defaultFor($holiday->type, $worked);
+
+        if ($hasSelection && is_array($selected) && filled($selected['pay_type'] ?? null)) {
+            $type = HolidayPayType::from((string) $selected['pay_type']);
+        }
+
+        $custom = $type === HolidayPayType::Custom ? (float) ($selected['percent'] ?? 0) : null;
+
+        return [
+            'pay_type' => $type->value,
+            'percent' => $type->percent($custom),
+            'multiplier' => $type->multiplier($custom),
         ];
     }
 

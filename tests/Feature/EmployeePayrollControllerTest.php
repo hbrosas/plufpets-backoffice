@@ -520,6 +520,45 @@ class EmployeePayrollControllerTest extends TestCase
                 ->where('payroll.net', '1150.00'));
     }
 
+    public function test_a_chosen_holiday_pay_type_overrides_the_default_rate(): void
+    {
+        $employee = $this->employeeWithProfile(PayBasis::Day);
+        $employee->profile->payLines()->create([
+            'kind' => PayLineKind::Compensation,
+            'name' => 'Basic salary',
+            'amount' => '500',
+            'sort' => 0,
+        ]);
+        $regular = Holiday::factory()->create([
+            'date' => '2026-12-25',
+            'name' => 'Christmas Day',
+            'type' => HolidayType::Regular,
+        ]);
+
+        $this->actingAsEmployee()
+            ->get(route('staff.record.show', [
+                'employee' => $employee,
+                'period_start' => '2026-12-25',
+                'period_end' => '2026-12-25',
+                'days_worked' => '0',
+                'late_hours' => '0',
+                'overtime_hours' => '0',
+                'deduct_government' => 0,
+                'worked_holiday_ids' => [$regular->id],
+                'holiday_pays' => [
+                    ['id' => $regular->id, 'pay_type' => '200'],
+                ],
+            ]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('payroll.earnings.1.label', 'Holiday')
+                ->where('payroll.earnings.1.unit', '2.00')
+                ->where('payroll.earnings.1.amount', '1000.00')
+                ->where('payroll.holiday_pays.0.pay_type', '200')
+                ->where('payroll.holiday_pays.0.percent', '200.00')
+                ->where('payroll.net', '1000.00'));
+    }
+
     public function test_commissions_include_unrefunded_sales_inside_the_manila_period(): void
     {
         $employee = $this->employeeWithProfile(PayBasis::Day);

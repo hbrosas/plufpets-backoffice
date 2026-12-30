@@ -186,7 +186,7 @@ class EmployeePayrollController extends Controller
      */
     private function query(Employee $employee, GeneratePayrollRequest $request): array
     {
-        return [
+        $query = [
             'employee' => $employee,
             'period_start' => $request->validated('period_start'),
             'period_end' => $request->validated('period_end'),
@@ -198,5 +198,11 @@ class EmployeePayrollController extends Controller
             'worked_holiday_ids' => array_map(intval(...), $request->validated('worked_holiday_ids')),
             'adjustments' => $request->validated('adjustments'),
         ];
+
+        if ($request->exists('holiday_pays')) {
+            $query['holiday_pays'] = $request->validated('holiday_pays');
+        }
+
+        return $query;
     }
 }
