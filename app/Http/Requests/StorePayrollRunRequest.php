@@ -42,10 +42,12 @@ class StorePayrollRunRequest extends FormRequest
                     (string) $this->input('period_end'),
                     $employee['worked_dates'],
                     $holidays,
+                    is_array($employee['half_day_dates'] ?? null) ? $employee['half_day_dates'] : [],
                 );
                 $employee['days_worked'] = $attendance['days_worked'];
                 $employee['worked_holiday_ids'] = $attendance['worked_holiday_ids'];
                 $employee['worked_dates'] = $attendance['worked_dates'];
+                $employee['half_day_dates'] = $attendance['half_day_dates'];
             }
 
             $row = PayrollRules::prepare([
@@ -71,6 +73,10 @@ class StorePayrollRunRequest extends FormRequest
 
             if (is_array($employee['worked_dates'] ?? null)) {
                 $preparedRow['worked_dates'] = array_values($employee['worked_dates']);
+            }
+
+            if (is_array($employee['half_day_dates'] ?? null)) {
+                $preparedRow['half_day_dates'] = array_values($employee['half_day_dates']);
             }
 
             if (array_key_exists('cash_advance_ids', $employee)) {
@@ -115,6 +121,8 @@ class StorePayrollRunRequest extends FormRequest
         $rules['employees.*.holiday_pays.*.id'] = ['required', 'integer', 'exists:holidays,id'];
         $rules['employees.*.worked_dates'] = ['sometimes', 'array', 'max:31'];
         $rules['employees.*.worked_dates.*'] = ['date', 'after_or_equal:period_start', 'before_or_equal:period_end'];
+        $rules['employees.*.half_day_dates'] = ['sometimes', 'array', 'max:31'];
+        $rules['employees.*.half_day_dates.*'] = ['date', 'after_or_equal:period_start', 'before_or_equal:period_end'];
         $rules['employees.*.cash_advance_ids'] = ['sometimes', 'array'];
         $rules['employees.*.cash_advance_ids.*'] = ['integer'];
 
@@ -143,6 +151,10 @@ class StorePayrollRunRequest extends FormRequest
             'employees.*.worked_dates.*.date' => 'Choose a day inside this payroll period.',
             'employees.*.worked_dates.*.after_or_equal' => 'Choose a day inside this payroll period.',
             'employees.*.worked_dates.*.before_or_equal' => 'Choose a day inside this payroll period.',
+            'employees.*.half_day_dates.max' => 'Choose at most 31 half days.',
+            'employees.*.half_day_dates.*.date' => 'Choose a half day inside this payroll period.',
+            'employees.*.half_day_dates.*.after_or_equal' => 'Choose a half day inside this payroll period.',
+            'employees.*.half_day_dates.*.before_or_equal' => 'Choose a half day inside this payroll period.',
             'employees.*.cash_advance_ids.array' => 'Choose an open cash advance for this employee.',
             'employees.*.cash_advance_ids.*.integer' => 'Choose an open cash advance for this employee.',
             'employees.*.holiday_pays.*.id.distinct' => 'Each holiday can only have one pay type.',

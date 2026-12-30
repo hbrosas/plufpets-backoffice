@@ -538,6 +538,82 @@ class RunPayrollControllerTest extends TestCase
             ]);
     }
 
+    public function test_preview_counts_a_half_day_as_half_an_ordinary_day(): void
+    {
+        $employee = $this->employeeWithPay('Mina Cruz');
+        $attendance = $this->attendance($employee, days: '2');
+        $attendance['worked_dates'] = ['2026-11-03', '2026-11-04'];
+        $attendance['half_day_dates'] = ['2026-11-03'];
+
+        $this->actingAsEmployee()
+            ->post(route('staff.payroll.preview'), [
+                'period_start' => '2026-11-03',
+                'period_end' => '2026-11-04',
+                'deduct_government' => false,
+                'employees' => [$attendance],
+            ])
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('preview.employees.0.net', '750.00')
+                ->where('preview.draft.0.days_worked', '1.5')
+                ->where('preview.draft.0.worked_dates', ['2026-11-03', '2026-11-04'])
+                ->where('preview.draft.0.half_day_dates', ['2026-11-03'])
+                ->where('preview.employees.0.preview_html', fn (mixed $html): bool => is_string($html)
+                    && preg_match('/No\. of days worked<\/th>\s*<td>1\.5<\/td>/', $html) === 1));
+    }
+
+    public function test_preview_pays_half_the_holiday_rate_for_a_half_day_holiday(): void
+    {
+        $employee = $this->employeeWithPay('Mina Cruz');
+        $christmas = Holiday::factory()->create([
+            'date' => '2026-12-25',
+            'name' => 'Christmas Day',
+            'type' => HolidayType::Regular,
+        ]);
+        $attendance = $this->attendance($employee, days: '0');
+        $attendance['worked_holiday_ids'] = [$christmas->id];
+        $attendance['worked_dates'] = ['2026-12-25'];
+        $attendance['half_day_dates'] = ['2026-12-25'];
+        $attendance['holiday_pays'] = [
+            ['id' => $christmas->id, 'pay_type' => '200'],
+        ];
+
+        $this->actingAsEmployee()
+            ->post(route('staff.payroll.preview'), [
+                'period_start' => '2026-12-25',
+                'period_end' => '2026-12-25',
+                'deduct_government' => false,
+                'employees' => [$attendance],
+            ])
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('preview.employees.0.net', '500.00')
+                ->where('preview.draft.0.days_worked', '0')
+                ->where('preview.draft.0.half_day_dates', ['2026-12-25'])
+                ->where('preview.employees.0.preview_html', fn (mixed $html): bool => is_string($html)
+                    && preg_match('/No\. of days worked<\/th>\s*<td>0\.5<\/td>/', $html) === 1));
+    }
+
+    public function test_preview_rejects_a_half_day_that_was_not_marked_worked(): void
+    {
+        $employee = $this->employeeWithPay('Mina Cruz');
+        $attendance = $this->attendance($employee);
+        $attendance['worked_dates'] = ['2026-11-04'];
+        $attendance['half_day_dates'] = ['2026-11-03'];
+
+        $this->actingAsEmployee()
+            ->from(route('staff.payroll.run'))
+            ->post(route('staff.payroll.preview'), [
+                'period_start' => '2026-11-03',
+                'period_end' => '2026-11-04',
+                'employees' => [$attendance],
+            ])
+            ->assertRedirect(route('staff.payroll.run'))
+            ->assertSessionHasErrors([
+                'employees.0.half_day_dates' => 'Mark a half day as a worked day.',
+            ]);
+    }
+
     public function test_preview_rejects_a_duplicate_worked_day(): void
     {
         $employee = $this->employeeWithPay('Mina Cruz');

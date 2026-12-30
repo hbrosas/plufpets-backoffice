@@ -53,6 +53,7 @@ function attendanceRows() {
         overnight_nights: String(employee.overnight_nights ?? '0'),
         worked_holiday_ids: [...(employee.worked_holiday_ids ?? [])],
         worked_dates: [...(employee.worked_dates ?? [])],
+        half_day_dates: [...(employee.half_day_dates ?? [])],
         holiday_pays: holidayPaysFor(employee),
         adjustments: (employee.adjustments ?? []).map((item) => ({ ...item })),
         cash_advance_ids: Array.isArray(employee.cash_advance_ids)
@@ -150,7 +151,7 @@ watch(() => runForm.errors, (errors) => {
         return;
     }
 
-    if (keys.some((key) => /days_worked|late_hours|overtime_hours|overnight_nights|worked_holiday|worked_dates|holiday_pays/.test(key))) {
+    if (keys.some((key) => /days_worked|late_hours|overtime_hours|overnight_nights|worked_holiday|worked_dates|half_day_dates|holiday_pays/.test(key))) {
         step.value = 2;
 
         return;
@@ -247,18 +248,48 @@ function holidayPay(employee, holidayId) {
     return employee.holiday_pays.find((pay) => Number(pay.id) === Number(holidayId));
 }
 
+function isHalfDay(employee, date) {
+    return (employee.half_day_dates ?? []).includes(date);
+}
+
+function isWorked(employee, date) {
+    return employee.worked_dates.includes(date);
+}
+
+function dayPortion(employee, date) {
+    if (!isWorked(employee, date)) {
+        return 0;
+    }
+
+    return isHalfDay(employee, date) ? 0.5 : 1;
+}
+
+function formatDayCount(count) {
+    return Number.isInteger(count) ? String(count) : count.toFixed(1);
+}
+
 function toggleWorked(employee, date) {
     const holiday = (props.prepared?.holidays ?? []).find((item) => item.date === date);
-    const wasWorked = employee.worked_dates.includes(date);
-    const index = employee.worked_dates.indexOf(date);
+    const wasWorked = isWorked(employee, date);
+    const workedIndex = employee.worked_dates.indexOf(date);
+    const halfIndex = employee.half_day_dates.indexOf(date);
 
-    if (index === -1) {
+    if (workedIndex === -1) {
         employee.worked_dates.push(date);
+    } else if (halfIndex === -1) {
+        employee.half_day_dates.push(date);
     } else {
-        employee.worked_dates.splice(index, 1);
+        employee.worked_dates.splice(workedIndex, 1);
+        employee.half_day_dates.splice(halfIndex, 1);
     }
 
     if (!holiday) {
+        return;
+    }
+
+    const nowWorked = isWorked(employee, date);
+
+    if (wasWorked === nowWorked) {
         return;
     }
 
@@ -269,7 +300,7 @@ function toggleWorked(employee, date) {
     }
 
     if (pay.pay_type === defaultHolidayPayType(holiday, wasWorked)) {
-        pay.pay_type = defaultHolidayPayType(holiday, !wasWorked);
+        pay.pay_type = defaultHolidayPayType(holiday, nowWorked);
         pay.percent = '';
     }
 }
@@ -277,13 +308,17 @@ function toggleWorked(employee, date) {
 function ordinaryCount(employee) {
     const holidays = holidayDates();
 
-    return employee.worked_dates.filter((date) => !holidays.has(date)).length;
+    return employee.worked_dates
+        .filter((date) => !holidays.has(date))
+        .reduce((total, date) => total + dayPortion(employee, date), 0);
 }
 
 function holidayCount(employee) {
     const holidays = holidayDates();
 
-    return employee.worked_dates.filter((date) => holidays.has(date)).length;
+    return employee.worked_dates
+        .filter((date) => holidays.has(date))
+        .reduce((total, date) => total + dayPortion(employee, date), 0);
 }
 
 function filingsFor(day, employeeId) {
@@ -291,9 +326,16 @@ function filingsFor(day, employeeId) {
 }
 
 function dayClass(day, employee) {
-    const worked = employee.worked_dates.includes(day.date);
+    const worked = isWorked(employee, day.date);
+    const half = isHalfDay(employee, day.date);
 
     if (worked) {
+        if (half) {
+            return day.holiday
+                ? 'border-sand bg-sand/15'
+                : 'border-pine/60 bg-pine/5 dark:border-sand/60 dark:bg-sand/10';
+        }
+
         return day.holiday
             ? 'border-sand bg-sand/30'
             : 'border-pine bg-pine/15 dark:border-sand dark:bg-sand/20';
@@ -313,6 +355,7 @@ function dayClass(day, employee) {
 function applyWorkedDays(employee) {
     const holidays = new Map((props.prepared?.holidays ?? []).map((holiday) => [holiday.date, holiday.id]));
     const dates = [...new Set(employee.worked_dates)];
+    const halfDays = [...new Set(employee.half_day_dates ?? [])].filter((date) => dates.includes(date));
     const holidayIds = [];
     let ordinary = 0;
 
@@ -320,13 +363,14 @@ function applyWorkedDays(employee) {
         if (holidays.has(date)) {
             holidayIds.push(holidays.get(date));
         } else {
-            ordinary += 1;
+            ordinary += halfDays.includes(date) ? 0.5 : 1;
         }
     });
 
-    employee.days_worked = String(ordinary);
+    employee.days_worked = formatDayCount(ordinary);
     employee.worked_holiday_ids = holidayIds;
     employee.worked_dates = dates;
+    employee.half_day_dates = halfDays;
     employee.holiday_pays = holidayPaysFor(employee);
 }
 
@@ -453,9 +497,10 @@ function openStep(id) {
         <section v-else-if="step === 2 && prepared" class="flex flex-col gap-6">
             <div>
                 <h2 class="text-lg font-semibold">{{ prepared.period_label }}</h2>
-                <p class="mt-1 text-sm text-ink/60 dark:text-foam/60">Select the days each employee worked. Ordinary days and holidays are counted from those days. Sunday starts unselected.</p>
+                <p class="mt-1 text-sm text-ink/60 dark:text-foam/60">Click a day to mark it worked, click again for a half day, and click again to clear it. Ordinary days and holidays are counted from those days. Sunday starts unselected.</p>
                 <div class="mt-4 flex flex-wrap gap-3 text-xs">
                     <span class="inline-flex items-center gap-2"><span class="h-3 w-3 rounded-sm border border-pine bg-pine/15 dark:border-sand dark:bg-sand/20" /> Worked</span>
+                    <span class="inline-flex items-center gap-2"><span class="h-3 w-3 rounded-sm border border-pine/60 bg-pine/5 dark:border-sand/60 dark:bg-sand/10" /> Half day</span>
                     <span class="inline-flex items-center gap-2"><span class="h-3 w-3 rounded-sm border border-sand bg-sand/10" /> Holiday</span>
                     <span class="inline-flex items-center gap-2"><span class="h-3 w-3 rounded-sm bg-danger/20" /> Leave</span>
                     <span class="inline-flex items-center gap-2"><span class="h-3 w-3 rounded-sm bg-pine/20 dark:bg-sand/30" /> Overnight</span>
@@ -479,11 +524,12 @@ function openStep(id) {
                                 v-if="day"
                                 class="flex h-full w-full flex-col px-2 py-2 text-left hover:bg-sand/20"
                                 type="button"
-                                :aria-pressed="employee.worked_dates.includes(day.date)"
+                                :aria-pressed="isWorked(employee, day.date)"
                                 @click="toggleWorked(employee, day.date)"
                             >
                                 <span class="text-center font-medium">{{ day.day }}</span>
-                                <span v-if="employee.worked_dates.includes(day.date)" class="mt-1 text-center">Worked</span>
+                                <span v-if="isHalfDay(employee, day.date)" class="mt-1 text-center">Half day</span>
+                                <span v-else-if="isWorked(employee, day.date)" class="mt-1 text-center">Worked</span>
                                 <span v-else-if="day.is_day_off" class="mt-1 text-center">Off</span>
                                 <span v-if="day.holiday" class="mt-1 text-center leading-4">{{ day.holiday.name }}</span>
                                 <ul class="mt-1 flex flex-col gap-1">
@@ -504,9 +550,10 @@ function openStep(id) {
                         </div>
                     </div>
                 </div>
-                <p class="mt-4 text-sm font-medium">Ordinary days {{ ordinaryCount(employee) }} · Holidays worked {{ holidayCount(employee) }}</p>
+                <p class="mt-4 text-sm font-medium">Ordinary days {{ formatDayCount(ordinaryCount(employee)) }} · Holidays worked {{ formatDayCount(holidayCount(employee)) }}</p>
                 <p v-if="runForm.errors[`employees.${index}.days_worked`]" class="mt-1 text-sm text-danger">{{ runForm.errors[`employees.${index}.days_worked`] }}</p>
                 <p v-if="runForm.errors[`employees.${index}.worked_dates`]" class="mt-1 text-sm text-danger">{{ runForm.errors[`employees.${index}.worked_dates`] }}</p>
+                <p v-if="runForm.errors[`employees.${index}.half_day_dates`]" class="mt-1 text-sm text-danger">{{ runForm.errors[`employees.${index}.half_day_dates`] }}</p>
                 <p v-if="runForm.errors[`employees.${index}.worked_holiday_ids`]" class="mt-1 text-sm text-danger">{{ runForm.errors[`employees.${index}.worked_holiday_ids`] }}</p>
                 <div v-if="prepared.holidays.length > 0" class="mt-4 flex flex-col gap-3">
                     <div>
@@ -520,7 +567,7 @@ function openStep(id) {
                     >
                         <div>
                             <p class="text-sm font-medium">{{ holiday.name }}</p>
-                            <p class="text-sm text-ink/50 dark:text-foam/50">{{ holiday.date }} · {{ holiday.type_label }}{{ employee.worked_dates.includes(holiday.date) ? ' · Worked' : '' }}</p>
+                            <p class="text-sm text-ink/50 dark:text-foam/50">{{ holiday.date }} · {{ holiday.type_label }}{{ isHalfDay(employee, holiday.date) ? ' · Half day' : (isWorked(employee, holiday.date) ? ' · Worked' : '') }}</p>
                         </div>
                         <label class="flex flex-col gap-2 text-sm">
                             <span class="font-medium">Pay type</span>

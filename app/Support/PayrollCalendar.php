@@ -44,13 +44,15 @@ class PayrollCalendar
     }
 
     /**
-     * Ordinary days are selected dates that are not holidays. Holiday days are the selected holiday dates.
+     * Ordinary days are selected dates that are not holidays. A half day counts as half an ordinary day.
+     * Holiday days are the selected holiday dates, including a holiday marked as a half day.
      *
      * @param  list<mixed>  $dates
      * @param  iterable<int, Holiday>  $holidays
-     * @return array{days_worked: string, worked_holiday_ids: list<int>, worked_dates: list<string>}
+     * @param  list<mixed>  $halfDayDates
+     * @return array{days_worked: string, worked_holiday_ids: list<int>, worked_dates: list<string>, half_day_dates: list<string>}
      */
-    public static function attendanceFromDates(string $periodStart, string $periodEnd, array $dates, iterable $holidays): array
+    public static function attendanceFromDates(string $periodStart, string $periodEnd, array $dates, iterable $holidays, array $halfDayDates = []): array
     {
         $start = Carbon::parse($periodStart)->toDateString();
         $end = Carbon::parse($periodEnd)->toDateString();
@@ -59,18 +61,16 @@ class PayrollCalendar
         );
         $worked = [];
         $counted = [];
-        $ordinary = 0;
+        $ordinary = 0.0;
         $holidayIds = [];
 
         foreach ($dates as $date) {
-            if (! is_string($date) || trim($date) === '') {
-                continue;
-            }
+            $normalized = self::normalizeDate($date);
 
-            try {
-                $normalized = Carbon::parse($date)->toDateString();
-            } catch (\Throwable) {
-                $worked[] = $date;
+            if ($normalized === null) {
+                if (is_string($date) && trim($date) !== '') {
+                    $worked[] = $date;
+                }
 
                 continue;
             }
@@ -87,15 +87,61 @@ class PayrollCalendar
             if ($holidayId !== null) {
                 $holidayIds[] = (int) $holidayId;
             } else {
-                $ordinary++;
+                $ordinary += 1;
+            }
+        }
+
+        $halfDays = [];
+
+        foreach ($halfDayDates as $date) {
+            $normalized = self::normalizeDate($date);
+
+            if ($normalized === null) {
+                if (is_string($date) && trim($date) !== '') {
+                    $halfDays[] = $date;
+                }
+
+                continue;
+            }
+
+            $halfDays[] = $normalized;
+
+            if (($counted[$normalized] ?? null) === true && $byDate->get($normalized) === null) {
+                $ordinary -= 0.5;
+                $counted[$normalized] = 'half';
             }
         }
 
         return [
-            'days_worked' => (string) $ordinary,
+            'days_worked' => self::formatDayCount($ordinary),
             'worked_holiday_ids' => $holidayIds,
             'worked_dates' => $worked,
+            'half_day_dates' => $halfDays,
         ];
+    }
+
+    public static function formatDayCount(float $days): string
+    {
+        $rounded = round($days, 2);
+
+        if (abs($rounded - round($rounded)) < 0.001) {
+            return (string) (int) round($rounded);
+        }
+
+        return rtrim(rtrim(number_format($rounded, 2, '.', ''), '0'), '.');
+    }
+
+    private static function normalizeDate(mixed $date): ?string
+    {
+        if (! is_string($date) || trim($date) === '') {
+            return null;
+        }
+
+        try {
+            return Carbon::parse($date)->toDateString();
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     /**

@@ -13,6 +13,7 @@ use App\Models\EmployeeProfile;
 use App\Models\Holiday;
 use App\Models\PayrollFiling;
 use App\Models\PosSaleItemCommission;
+use App\Support\PayrollCalendar;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -66,6 +67,7 @@ class GeneratePayroll
      *     overtime_hours: string,
      *     deduct_government: bool|int|string,
      *     worked_holiday_ids?: list<int|string>,
+     *     half_day_dates?: list<string>,
      *     holiday_pays?: list<array{id: int|string, pay_type: string, percent?: mixed}>,
      *     cash_advance_ids?: list<int|string>
      * }  $input
@@ -80,6 +82,7 @@ class GeneratePayroll
         $overtime = (float) $input['overtime_hours'];
         $deductGovernment = filter_var($input['deduct_government'], FILTER_VALIDATE_BOOLEAN);
         $workedIds = array_map(intval(...), $input['worked_holiday_ids'] ?? []);
+        $halfDayDates = array_fill_keys($input['half_day_dates'] ?? [], true);
         $selectedPays = array_key_exists('holiday_pays', $input) ? $input['holiday_pays'] : null;
         $basis = $profile->pay_basis;
         $compensationDaily = 0.0;
@@ -128,7 +131,7 @@ class GeneratePayroll
             ->orderBy('date')
             ->orderBy('id')
             ->get();
-        $holiday = $this->holidayEarning($holidays, $workedIds, $basicDaily, $selectedPays);
+        $holiday = $this->holidayEarning($holidays, $workedIds, $basicDaily, $selectedPays, $halfDayDates);
 
         if ($holiday !== null) {
             $insertAt = $basicIndex === null ? count($compensation) : $basicIndex + 1;
@@ -264,7 +267,8 @@ class GeneratePayroll
             'period_start' => $input['period_start'],
             'period_end' => $input['period_end'],
             'days_worked' => (string) $input['days_worked'],
-            'days_worked_with_holidays' => $this->daysWorkedWithHolidays($days, count($workedIds)),
+            'days_worked_with_holidays' => $this->daysWorkedWithHolidays($days, $this->holidayDayCount($holidays, $workedIds, $halfDayDates)),
+            'half_day_dates' => array_keys($halfDayDates),
             'late_hours' => (string) $input['late_hours'],
             'overtime_hours' => (string) $input['overtime_hours'],
             'overnight_nights' => (string) $nights,
@@ -364,9 +368,10 @@ class GeneratePayroll
      * @param  Collection<int, Holiday>  $holidays
      * @param  list<int>  $workedIds
      * @param  list<array{id: int|string, pay_type: string, percent?: mixed}>|null  $selectedPays
-     * @return array{line: array<string, mixed>, cents: int, pays: list<array{id: int, name: string, date: string, worked: bool, pay_type: string, percent: string}>}|null
+     * @param  array<string, true>  $halfDayDates
+     * @return array{line: array<string, mixed>, cents: int, pays: list<array{id: int, name: string, date: string, worked: bool, half_day: bool, pay_type: string, percent: string}>}|null
      */
-    private function holidayEarning(Collection $holidays, array $workedIds, float $basicDaily, ?array $selectedPays): ?array
+    private function holidayEarning(Collection $holidays, array $workedIds, float $basicDaily, ?array $selectedPays, array $halfDayDates = []): ?array
     {
         if ($holidays->isEmpty()) {
             return null;
@@ -384,8 +389,9 @@ class GeneratePayroll
 
         foreach ($holidays as $holiday) {
             $worked = in_array($holiday->id, $workedIds, true);
+            $halfDay = $worked && isset($halfDayDates[$holiday->date->toDateString()]);
             $resolved = $this->resolveHolidayPay($holiday, $worked, $chosen[$holiday->id] ?? null, $selectedPays !== null);
-            $share = $resolved['multiplier'];
+            $share = $halfDay ? $resolved['multiplier'] / 2 : $resolved['multiplier'];
             $multiplier += $share;
             $cents += $this->cents($basicDaily * $share);
             $pays[] = [
@@ -393,6 +399,7 @@ class GeneratePayroll
                 'name' => $holiday->name,
                 'date' => $holiday->date->toDateString(),
                 'worked' => $worked,
+                'half_day' => $halfDay,
                 'pay_type' => $resolved['pay_type'],
                 'percent' => $resolved['percent'],
             ];
@@ -527,15 +534,29 @@ class GeneratePayroll
         ];
     }
 
-    private function daysWorkedWithHolidays(float $days, int $holidayDays): string
+    /**
+     * @param  Collection<int, Holiday>  $holidays
+     * @param  list<int>  $workedIds
+     * @param  array<string, true>  $halfDayDates
+     */
+    private function holidayDayCount(Collection $holidays, array $workedIds, array $halfDayDates): float
     {
-        $total = round($days + $holidayDays, 2);
+        $days = 0.0;
 
-        if (abs($total - round($total)) < 0.001) {
-            return (string) (int) round($total);
+        foreach ($holidays as $holiday) {
+            if (! in_array($holiday->id, $workedIds, true)) {
+                continue;
+            }
+
+            $days += isset($halfDayDates[$holiday->date->toDateString()]) ? 0.5 : 1.0;
         }
 
-        return number_format($total, 2, '.', '');
+        return $days;
+    }
+
+    private function daysWorkedWithHolidays(float $days, float $holidayDays): string
+    {
+        return PayrollCalendar::formatDayCount($days + $holidayDays);
     }
 
     private function unit(float $value): string

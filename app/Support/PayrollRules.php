@@ -388,6 +388,24 @@ class PayrollRules
                 $validator->errors()->add("employees.$index.worked_dates", 'Choose each day once.');
             }
 
+            $halfDayDates = $row['half_day_dates'] ?? null;
+
+            if (is_array($halfDayDates) && ! $validator->errors()->has("employees.$index.half_day_dates")) {
+                if (count($halfDayDates) !== count(array_unique($halfDayDates))) {
+                    $validator->errors()->add("employees.$index.half_day_dates", 'Choose each half day once.');
+                } elseif (is_array($workedDates)) {
+                    $worked = array_fill_keys($workedDates, true);
+
+                    foreach ($halfDayDates as $date) {
+                        if (! isset($worked[$date])) {
+                            $validator->errors()->add("employees.$index.half_day_dates", 'Mark a half day as a worked day.');
+
+                            break;
+                        }
+                    }
+                }
+            }
+
             if (array_intersect($chosen, $outside) !== []) {
                 $validator->errors()->add("employees.$index.worked_holiday_ids", 'Choose a holiday inside this payroll period.');
             }

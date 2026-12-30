@@ -288,6 +288,7 @@ class RunPayrollController extends Controller
                     'employee_number' => $employee->employee_number,
                     'days_worked' => count($workedDates),
                     'worked_dates' => $workedDates,
+                    'half_day_dates' => [],
                     'holiday_pays' => $holidays->map(fn (Holiday $holiday): array => [
                         'id' => $holiday->id,
                         'pay_type' => HolidayPayType::defaultFor(
@@ -491,6 +492,10 @@ class RunPayrollController extends Controller
                 $input['holiday_pays'] = $row['holiday_pays'];
             }
 
+            if (array_key_exists('half_day_dates', $row)) {
+                $input['half_day_dates'] = $row['half_day_dates'];
+            }
+
             if (array_key_exists('cash_advance_ids', $row)) {
                 $input['cash_advance_ids'] = $row['cash_advance_ids'];
             }
@@ -532,6 +537,10 @@ class RunPayrollController extends Controller
 
             if (is_array($row['worked_dates'] ?? null)) {
                 $draft['worked_dates'] = array_values($row['worked_dates']);
+            }
+
+            if (is_array($row['half_day_dates'] ?? null)) {
+                $draft['half_day_dates'] = array_values($row['half_day_dates']);
             }
 
             return $draft;
