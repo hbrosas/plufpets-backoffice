@@ -1,11 +1,12 @@
 <script setup>
-import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { Deferred, Head, Link, router, usePage } from '@inertiajs/vue3';
 import { computed, reactive, ref, watch } from 'vue';
 import CategorySalesChart from '../components/CategorySalesChart.vue';
 import CommissionList from '../components/CommissionList.vue';
 import CommissionPeriodFilter from '../components/CommissionPeriodFilter.vue';
 import CountBadge from '../components/CountBadge.vue';
 import LowStockList from '../components/LowStockList.vue';
+import PagePulse from '../components/PagePulse.vue';
 import AdminLayout from '../layouts/AdminLayout.vue';
 import ReceiptView from './Sales/Receipts/Show.vue';
 
@@ -19,7 +20,7 @@ const props = defineProps({
     remittances: { default: null },
     commissions: { default: null },
     stock: { default: null },
-    branchOrders: { type: Array, default: () => [] },
+    branchOrders: { type: Array, default: undefined },
     attendance: { default: null },
     cashAdvances: { default: null },
     schedule: { default: null },
@@ -42,17 +43,25 @@ function selectCategoryTrend(grain) {
         only: ['categoryTrend'],
     });
 }
-const canManageBusiness = computed(() => (usePage().props.employee?.permissions ?? []).includes('business.manage'));
-const employeeView = computed(() => props.commissions?.scope === 'self' && props.attendance !== null);
+const page = usePage();
+const permissions = computed(() => page.props.employee?.permissions ?? []);
+const canManageBusiness = computed(() => permissions.value.includes('business.manage'));
+const canSeeSales = computed(() => permissions.value.includes('sales.view'));
+const canSeeStock = computed(() => permissions.value.includes('inventory.view'));
+const canManageStaff = computed(() => permissions.value.includes('staff.manage'));
+const employeeView = computed(() => Boolean(page.props.employee?.id)
+    && !canSeeSales.value
+    && !canManageStaff.value
+    && !canSeeStock.value);
 const tab = ref('activities');
 const branchActivityTabs = ref({});
 const tabs = computed(() => [
     { id: 'activities', label: "Today's Activities" },
-    ...(props.schedule ? [{ id: 'employees', label: 'Calendar' }] : []),
-    ...(props.pulse ? [{ id: 'sales', label: 'Sales' }] : []),
-    ...(props.remittances ? [{ id: 'remittances', label: 'Remittances' }] : []),
-    ...(props.commissions ? [{ id: 'commissions', label: 'Commissions' }] : []),
-    ...(props.stock ? [{ id: 'stock', label: 'Stock' }] : []),
+    ...(canManageStaff.value ? [{ id: 'employees', label: 'Calendar' }] : []),
+    ...(canSeeSales.value ? [{ id: 'sales', label: 'Sales' }] : []),
+    ...(canSeeSales.value ? [{ id: 'remittances', label: 'Remittances' }] : []),
+    ...(canSeeSales.value || canManageStaff.value ? [{ id: 'commissions', label: 'Commissions' }] : []),
+    ...(canSeeStock.value ? [{ id: 'stock', label: 'Stock' }] : []),
 ]);
 const requestsOpen = ref(false);
 const selectedDay = ref(null);
@@ -111,7 +120,7 @@ function selectBranchActivityTab(branchId, value) {
 
 function showMonth(month) {
     selectedDay.value = null;
-    router.get('/backoffice/dashboard', { month }, { preserveState: true, preserveScroll: true });
+    router.get('/backoffice/dashboard', { month }, { preserveState: true, preserveScroll: true, only: ['schedule'] });
 }
 
 function openDay(day) {
@@ -187,7 +196,7 @@ watch(requestIds, (ids) => {
 <template>
     <Head title="Dashboard" />
 
-    <Teleport v-if="employeeView" defer to="#admin-header-actions">
+    <Teleport v-if="employeeView && commissions" defer to="#admin-header-actions">
         <CommissionPeriodFilter action="/backoffice/dashboard" :filters="commissions.filters" />
     </Teleport>
 
@@ -211,52 +220,57 @@ watch(requestIds, (ids) => {
     </Teleport>
 
     <div class="mx-auto flex w-full max-w-6xl flex-col gap-6">
-        <div v-if="employeeView" class="grid gap-4 sm:grid-cols-3">
-            <article class="flex flex-col gap-2 rounded-2xl border border-mist bg-white p-5 dark:border-white/10 dark:bg-white/5">
-                <div class="flex items-start justify-between gap-3">
-                    <p class="text-sm text-ink/60 dark:text-foam/60">Commissions</p>
-                    <Link href="/backoffice/reports/commissions" class="shrink-0 text-sm font-medium text-pine dark:text-sand">
-                        Commissions report
-                    </Link>
-                </div>
-                <p class="text-3xl font-medium">{{ commissions.report.total }}</p>
-            </article>
-            <article class="flex flex-col gap-2 rounded-2xl border border-mist bg-white p-5 dark:border-white/10 dark:bg-white/5">
-                <p class="text-sm text-ink/60 dark:text-foam/60">No. of Leaves</p>
-                <p class="text-3xl font-medium">{{ attendance.leaves }}</p>
-            </article>
-            <article class="flex flex-col gap-2 rounded-2xl border border-mist bg-white p-5 dark:border-white/10 dark:bg-white/5">
-                <p class="text-sm text-ink/60 dark:text-foam/60">No. of Overnight</p>
-                <p class="text-3xl font-medium">{{ attendance.overnights }}</p>
-            </article>
-        </div>
-
-        <section v-if="employeeView" class="flex flex-col gap-3">
-            <h2 class="text-lg font-medium">Cash advances</h2>
-            <div class="overflow-x-auto rounded-2xl border border-mist bg-white dark:border-white/10 dark:bg-white/5">
-                <table class="w-full min-w-[36rem] text-left text-sm">
-                    <thead class="text-ink/50 dark:text-foam/50">
-                        <tr class="border-b border-mist dark:border-white/10">
-                            <th class="px-4 py-3 font-medium">Requested</th>
-                            <th class="px-4 py-3 font-medium">Amount</th>
-                            <th class="px-4 py-3 font-medium">Reason</th>
-                            <th class="px-4 py-3 font-medium">Status</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-if="!cashAdvances?.length">
-                            <td class="px-4 py-8 text-ink/60 dark:text-foam/60" colspan="4">No cash advances.</td>
-                        </tr>
-                        <tr v-for="advance in cashAdvances" :key="advance.id" class="border-b border-mist last:border-b-0 dark:border-white/10">
-                            <td class="px-4 py-3">{{ advance.requested_on }}</td>
-                            <td class="px-4 py-3 font-medium">{{ advance.amount }}</td>
-                            <td class="px-4 py-3">{{ advance.reason || '—' }}</td>
-                            <td class="px-4 py-3">{{ advance.status_label }}</td>
-                        </tr>
-                    </tbody>
-                </table>
+        <Deferred v-if="employeeView" :data="['commissions', 'attendance', 'cashAdvances']">
+            <template #fallback>
+                <PagePulse />
+            </template>
+            <div class="grid gap-4 sm:grid-cols-3">
+                <article class="flex flex-col gap-2 rounded-2xl border border-mist bg-white p-5 dark:border-white/10 dark:bg-white/5">
+                    <div class="flex items-start justify-between gap-3">
+                        <p class="text-sm text-ink/60 dark:text-foam/60">Commissions</p>
+                        <Link href="/backoffice/reports/commissions" class="shrink-0 text-sm font-medium text-pine dark:text-sand">
+                            Commissions report
+                        </Link>
+                    </div>
+                    <p class="text-3xl font-medium">{{ commissions.report.total }}</p>
+                </article>
+                <article class="flex flex-col gap-2 rounded-2xl border border-mist bg-white p-5 dark:border-white/10 dark:bg-white/5">
+                    <p class="text-sm text-ink/60 dark:text-foam/60">No. of Leaves</p>
+                    <p class="text-3xl font-medium">{{ attendance.leaves }}</p>
+                </article>
+                <article class="flex flex-col gap-2 rounded-2xl border border-mist bg-white p-5 dark:border-white/10 dark:bg-white/5">
+                    <p class="text-sm text-ink/60 dark:text-foam/60">No. of Overnight</p>
+                    <p class="text-3xl font-medium">{{ attendance.overnights }}</p>
+                </article>
             </div>
-        </section>
+
+            <section class="flex flex-col gap-3">
+                <h2 class="text-lg font-medium">Cash advances</h2>
+                <div class="overflow-x-auto rounded-2xl border border-mist bg-white dark:border-white/10 dark:bg-white/5">
+                    <table class="w-full min-w-[36rem] text-left text-sm">
+                        <thead class="text-ink/50 dark:text-foam/50">
+                            <tr class="border-b border-mist dark:border-white/10">
+                                <th class="px-4 py-3 font-medium">Requested</th>
+                                <th class="px-4 py-3 font-medium">Amount</th>
+                                <th class="px-4 py-3 font-medium">Reason</th>
+                                <th class="px-4 py-3 font-medium">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-if="!cashAdvances?.length">
+                                <td class="px-4 py-8 text-ink/60 dark:text-foam/60" colspan="4">No cash advances.</td>
+                            </tr>
+                            <tr v-for="advance in cashAdvances" :key="advance.id" class="border-b border-mist last:border-b-0 dark:border-white/10">
+                                <td class="px-4 py-3">{{ advance.requested_on }}</td>
+                                <td class="px-4 py-3 font-medium">{{ advance.amount }}</td>
+                                <td class="px-4 py-3">{{ advance.reason || '—' }}</td>
+                                <td class="px-4 py-3">{{ advance.status_label }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </Deferred>
 
         <p
             v-if="!employeeView && tabs.length === 0"
@@ -265,7 +279,11 @@ watch(requestIds, (ids) => {
             No reports are available for your role.
         </p>
 
-        <section v-if="!employeeView && pulse" v-show="tab === 'sales'" id="overview-panel-sales" class="flex flex-col gap-4" role="tabpanel" aria-labelledby="overview-tab-sales">
+        <section v-if="!employeeView && canSeeSales" v-show="tab === 'sales'" id="overview-panel-sales" class="flex flex-col gap-4" role="tabpanel" aria-labelledby="overview-tab-sales">
+            <Deferred :data="['pulse', 'categoryTrend']">
+            <template #fallback>
+                <PagePulse />
+            </template>
             <div class="flex flex-wrap items-center justify-end gap-3">
                 <Link v-if="!pulse.target && canManageBusiness" class="text-sm font-medium text-pine dark:text-sand" href="/backoffice/business">Set a daily target</Link>
                 <Link href="/backoffice/reports/sales" class="text-sm font-medium text-pine dark:text-sand">Sales report</Link>
@@ -371,9 +389,14 @@ watch(requestIds, (ids) => {
                     </ul>
                 </article>
             </div>
+            </Deferred>
         </section>
 
-        <section v-if="!employeeView && remittances" v-show="tab === 'remittances'" id="overview-panel-remittances" class="flex flex-col gap-4" role="tabpanel" aria-labelledby="overview-tab-remittances">
+        <section v-if="!employeeView && canSeeSales" v-show="tab === 'remittances'" id="overview-panel-remittances" class="flex flex-col gap-4" role="tabpanel" aria-labelledby="overview-tab-remittances">
+            <Deferred data="remittances">
+            <template #fallback>
+                <PagePulse />
+            </template>
             <article class="flex flex-col gap-2 rounded-2xl border border-mist bg-white p-5 dark:border-white/10 dark:bg-white/5">
                 <p class="text-sm text-ink/60 dark:text-foam/60">Expected to receive</p>
                 <p class="text-3xl font-medium">{{ remittances.expected_total }}</p>
@@ -403,10 +426,15 @@ watch(requestIds, (ids) => {
                     </ul>
                 </article>
             </div>
+            </Deferred>
         </section>
 
         <section v-if="!employeeView" v-show="tab === 'activities'" id="overview-panel-activities" class="flex flex-col gap-4" role="tabpanel" aria-labelledby="overview-tab-activities">
-            <p v-if="branchOrders.length === 0" class="text-sm text-ink/55 dark:text-foam/50">No branches yet.</p>
+            <Deferred data="branchOrders">
+            <template #fallback>
+                <PagePulse />
+            </template>
+            <p v-if="(branchOrders ?? []).length === 0" class="text-sm text-ink/55 dark:text-foam/50">No branches yet.</p>
             <div v-else class="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <article
                     v-for="branch in branchOrders"
@@ -547,18 +575,28 @@ watch(requestIds, (ids) => {
                     </div>
                 </article>
             </div>
+            </Deferred>
         </section>
 
-        <section v-if="!employeeView && commissions" v-show="tab === 'commissions'" id="overview-panel-commissions" class="flex flex-col gap-4" role="tabpanel" aria-labelledby="overview-tab-commissions">
+        <section v-if="!employeeView && (canSeeSales || canManageStaff)" v-show="tab === 'commissions'" id="overview-panel-commissions" class="flex flex-col gap-4" role="tabpanel" aria-labelledby="overview-tab-commissions">
+            <Deferred data="commissions">
+            <template #fallback>
+                <PagePulse />
+            </template>
             <CommissionPeriodFilter
                 v-if="commissions.scope === 'self'"
                 action="/backoffice/dashboard"
                 :filters="commissions.filters"
             />
             <CommissionList :report="commissions.report" :scope="commissions.scope" report-href="/backoffice/reports/commissions" />
+            </Deferred>
         </section>
 
-        <section v-if="!employeeView && stock" v-show="tab === 'stock'" id="overview-panel-stock" class="flex flex-col gap-4" role="tabpanel" aria-labelledby="overview-tab-stock">
+        <section v-if="!employeeView && canSeeStock" v-show="tab === 'stock'" id="overview-panel-stock" class="flex flex-col gap-4" role="tabpanel" aria-labelledby="overview-tab-stock">
+            <Deferred data="stock">
+            <template #fallback>
+                <PagePulse />
+            </template>
             <div class="flex justify-end">
                 <Link href="/backoffice/reports/inventory" class="text-sm font-medium text-pine dark:text-sand">Inventory report</Link>
             </div>
@@ -577,9 +615,14 @@ watch(requestIds, (ids) => {
                     </li>
                 </ul>
             </article>
+            </Deferred>
         </section>
 
-        <section v-if="schedule" v-show="tab === 'employees'" id="overview-panel-employees" class="flex flex-col gap-4" role="tabpanel" aria-labelledby="overview-tab-employees">
+        <section v-if="canManageStaff" v-show="tab === 'employees'" id="overview-panel-employees" class="flex flex-col gap-4" role="tabpanel" aria-labelledby="overview-tab-employees">
+            <Deferred data="schedule">
+            <template #fallback>
+                <PagePulse />
+            </template>
             <button
                 class="flex w-full max-w-xs flex-col gap-2 rounded-2xl border border-mist bg-white p-5 text-left dark:border-white/10 dark:bg-white/5"
                 type="button"
@@ -650,6 +693,7 @@ watch(requestIds, (ids) => {
                     </button>
                 </div>
             </div>
+            </Deferred>
         </section>
     </div>
 

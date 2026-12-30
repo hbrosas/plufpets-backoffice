@@ -27,7 +27,7 @@ class ReportController extends Controller
                 'id' => $branch->id,
                 'name' => $branch->name,
             ])->all(),
-            'sales' => $reports->sales($request->period(), $branchId),
+            'sales' => Inertia::defer(fn () => $reports->sales($request->period(), $branchId)),
         ]);
     }
 
@@ -44,7 +44,7 @@ class ReportController extends Controller
         return Inertia::render('Reports/Commissions', [
             'filters' => $period->toArray(),
             'scope' => $employeeId === null ? 'all' : 'self',
-            'report' => $reports->commissions($period, $employeeId, withLines: true),
+            'report' => Inertia::defer(fn () => $reports->commissions($period, $employeeId, withLines: true)),
         ]);
     }
 
@@ -55,7 +55,7 @@ class ReportController extends Controller
 
     public function profit(ReportRangeRequest $request, PeriodReports $reports): Response
     {
-        return $this->page($request, 'Reports/Profit', 'profit', $reports->profit($request->period()));
+        return $this->page($request, 'Reports/Profit', 'profit', fn () => $reports->profit($request->period()));
     }
 
     public function exportProfit(ReportRangeRequest $request, ReportExport $export): StreamedResponse
@@ -65,7 +65,7 @@ class ReportController extends Controller
 
     public function inventory(ReportRangeRequest $request, PeriodReports $reports): Response
     {
-        return $this->page($request, 'Reports/Inventory', 'inventory', $reports->inventory($request->period()));
+        return $this->page($request, 'Reports/Inventory', 'inventory', fn () => $reports->inventory($request->period()));
     }
 
     public function exportInventory(ReportRangeRequest $request, ReportExport $export): StreamedResponse
@@ -75,7 +75,7 @@ class ReportController extends Controller
 
     public function products(ReportRangeRequest $request, PeriodReports $reports): Response
     {
-        return $this->page($request, 'Reports/Products', 'products', $reports->products($request->period()));
+        return $this->page($request, 'Reports/Products', 'products', fn () => $reports->products($request->period()));
     }
 
     public function exportProducts(ReportRangeRequest $request, ReportExport $export): StreamedResponse
@@ -85,7 +85,7 @@ class ReportController extends Controller
 
     public function purchasing(ReportRangeRequest $request, PeriodReports $reports): Response
     {
-        return $this->page($request, 'Reports/Purchasing', 'purchasing', $reports->purchasing($request->period()));
+        return $this->page($request, 'Reports/Purchasing', 'purchasing', fn () => $reports->purchasing($request->period()));
     }
 
     public function exportPurchasing(ReportRangeRequest $request, ReportExport $export): StreamedResponse
@@ -95,7 +95,7 @@ class ReportController extends Controller
 
     public function staff(ReportRangeRequest $request, PeriodReports $reports): Response
     {
-        return $this->page($request, 'Reports/Staff', 'staff', $reports->staff($request->period()));
+        return $this->page($request, 'Reports/Staff', 'staff', fn () => $reports->staff($request->period()));
     }
 
     public function exportStaff(ReportRangeRequest $request, ReportExport $export): StreamedResponse
@@ -105,7 +105,7 @@ class ReportController extends Controller
 
     public function reconciliation(ReportRangeRequest $request, PeriodReports $reports): Response
     {
-        return $this->page($request, 'Reports/Reconciliation', 'reconciliation', $reports->reconciliation($request->period()));
+        return $this->page($request, 'Reports/Reconciliation', 'reconciliation', fn () => $reports->reconciliation($request->period()));
     }
 
     public function exportReconciliation(ReportRangeRequest $request, ReportExport $export): StreamedResponse
@@ -116,7 +116,7 @@ class ReportController extends Controller
     public function payables(PeriodReports $reports): Response
     {
         return Inertia::render('Reports/Payables', [
-            'payables' => $reports->payables(),
+            'payables' => Inertia::defer(fn () => $reports->payables()),
         ]);
     }
 
@@ -135,13 +135,13 @@ class ReportController extends Controller
     }
 
     /**
-     * @param  array<string, mixed>  $report
+     * @param  callable(): array<string, mixed>  $report
      */
-    private function page(ReportRangeRequest $request, string $component, string $key, array $report): Response
+    private function page(ReportRangeRequest $request, string $component, string $key, callable $report): Response
     {
         return Inertia::render($component, [
             'filters' => $request->period()->toArray(),
-            $key => $report,
+            $key => Inertia::defer($report),
         ]);
     }
 }

@@ -63,12 +63,13 @@ class DashboardControllerTest extends TestCase
             ->where('employee.employee_number', '10001')
             ->where('employee.name', 'Sample Employee')
             ->where('employee.has_record', false)
-            ->where('commissions.scope', 'all')
-            ->where('pulse.metrics.0.label', 'Revenue')
-            ->where('pulse.metrics.0.today', '₱0.00')
-            ->where('stock.low', [])
             ->missing('activeStaffCount')
-            ->where('smsCreditBalance', null));
+            ->where('smsCreditBalance', null)
+            ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                ->where('commissions.scope', 'all')
+                ->where('pulse.metrics.0.label', 'Revenue')
+                ->where('pulse.metrics.0.today', '₱0.00')
+                ->where('stock.low', [])));
     }
 
     public function test_sales_pulse_charts_today_by_category_and_item(): void
@@ -153,43 +154,44 @@ class DashboardControllerTest extends TestCase
             ->get('/backoffice/dashboard')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('categoryTrend.grain', 'today')
-                ->where('categoryTrend.label', 'Today')
-                ->has('categoryTrend.categories', 3)
-                ->has('categoryTrend.categories.0.points', 24)
-                ->where('categoryTrend.categories.0.name', 'Services')
-                ->where('categoryTrend.categories.0.transactions', 2)
-                ->where('categoryTrend.categories.0.total', '₱450.00')
-                ->where('categoryTrend.categories.0.points.10.label', '10 AM')
-                ->where('categoryTrend.categories.0.points.10.total', '₱300.00')
-                ->where('categoryTrend.categories.0.points.10.amount', 300)
-                ->where('categoryTrend.categories.0.points.10.transactions', 1)
-                ->where('categoryTrend.categories.0.points.11.label', '11 AM')
-                ->where('categoryTrend.categories.0.points.11.amount', 150)
-                ->where('categoryTrend.categories.0.points.11.transactions', 1)
-                ->where('categoryTrend.categories.0.points.9.amount', 0)
-                ->where('categoryTrend.categories.0.points.9.axis', '9 AM')
-                ->where('categoryTrend.categories.0.items.0.name', 'Full groom')
-                ->where('categoryTrend.categories.0.items.0.transactions', 2)
-                ->where('categoryTrend.categories.0.items.0.total', '₱400.00')
-                ->where('categoryTrend.categories.0.items.0.branches.0.name', 'Greenheights')
-                ->where('categoryTrend.categories.0.items.0.branches.0.transactions', 1)
-                ->where('categoryTrend.categories.0.items.0.branches.0.total', '₱300.00')
-                ->where('categoryTrend.categories.0.items.0.branches.1.name', 'San Pedro')
-                ->where('categoryTrend.categories.0.items.0.branches.1.transactions', 1)
-                ->where('categoryTrend.categories.0.items.0.branches.1.total', '₱100.00')
-                ->where('categoryTrend.categories.0.items.1.name', 'Nail trim')
-                ->where('categoryTrend.categories.0.items.1.transactions', 1)
-                ->where('categoryTrend.categories.0.items.1.total', '₱50.00')
-                ->where('categoryTrend.categories.0.items.1.branches.0.name', 'San Pedro')
-                ->where('categoryTrend.categories.0.items.1.branches.0.total', '₱50.00')
-                ->where('categoryTrend.categories.1.name', 'Retail')
-                ->where('categoryTrend.categories.1.transactions', 1)
-                ->where('categoryTrend.categories.1.total', '₱200.00')
-                ->where('categoryTrend.categories.2.name', 'Uncategorized')
-                ->where('categoryTrend.categories.2.transactions', 1)
-                ->where('categoryTrend.categories.2.total', '₱40.00')
-                ->where('categoryTrend.categories.2.items.0.name', 'Walk-in extra'));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('categoryTrend.grain', 'today')
+                    ->where('categoryTrend.label', 'Today')
+                    ->has('categoryTrend.categories', 3)
+                    ->has('categoryTrend.categories.0.points', 24)
+                    ->where('categoryTrend.categories.0.name', 'Services')
+                    ->where('categoryTrend.categories.0.transactions', 2)
+                    ->where('categoryTrend.categories.0.total', '₱450.00')
+                    ->where('categoryTrend.categories.0.points.10.label', '10 AM')
+                    ->where('categoryTrend.categories.0.points.10.total', '₱300.00')
+                    ->where('categoryTrend.categories.0.points.10.amount', 300)
+                    ->where('categoryTrend.categories.0.points.10.transactions', 1)
+                    ->where('categoryTrend.categories.0.points.11.label', '11 AM')
+                    ->where('categoryTrend.categories.0.points.11.amount', 150)
+                    ->where('categoryTrend.categories.0.points.11.transactions', 1)
+                    ->where('categoryTrend.categories.0.points.9.amount', 0)
+                    ->where('categoryTrend.categories.0.points.9.axis', '9 AM')
+                    ->where('categoryTrend.categories.0.items.0.name', 'Full groom')
+                    ->where('categoryTrend.categories.0.items.0.transactions', 2)
+                    ->where('categoryTrend.categories.0.items.0.total', '₱400.00')
+                    ->where('categoryTrend.categories.0.items.0.branches.0.name', 'Greenheights')
+                    ->where('categoryTrend.categories.0.items.0.branches.0.transactions', 1)
+                    ->where('categoryTrend.categories.0.items.0.branches.0.total', '₱300.00')
+                    ->where('categoryTrend.categories.0.items.0.branches.1.name', 'San Pedro')
+                    ->where('categoryTrend.categories.0.items.0.branches.1.transactions', 1)
+                    ->where('categoryTrend.categories.0.items.0.branches.1.total', '₱100.00')
+                    ->where('categoryTrend.categories.0.items.1.name', 'Nail trim')
+                    ->where('categoryTrend.categories.0.items.1.transactions', 1)
+                    ->where('categoryTrend.categories.0.items.1.total', '₱50.00')
+                    ->where('categoryTrend.categories.0.items.1.branches.0.name', 'San Pedro')
+                    ->where('categoryTrend.categories.0.items.1.branches.0.total', '₱50.00')
+                    ->where('categoryTrend.categories.1.name', 'Retail')
+                    ->where('categoryTrend.categories.1.transactions', 1)
+                    ->where('categoryTrend.categories.1.total', '₱200.00')
+                    ->where('categoryTrend.categories.2.name', 'Uncategorized')
+                    ->where('categoryTrend.categories.2.transactions', 1)
+                    ->where('categoryTrend.categories.2.total', '₱40.00')
+                    ->where('categoryTrend.categories.2.items.0.name', 'Walk-in extra')));
     }
 
     public function test_dashboard_lists_todays_branch_remittances(): void
@@ -243,30 +245,31 @@ class DashboardControllerTest extends TestCase
             ->get('/backoffice/dashboard')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('remittances.expected_total', '₱1,700.00')
-                ->has('remittances.branches', 4)
-                ->where('remittances.branches.0.name', 'Closed shop')
-                ->where('remittances.branches.0.total', '₱50.00')
-                ->where('remittances.branches.0.remits.0.closed_by', 'Dana Clerk')
-                ->where('remittances.branches.0.remits.0.closed_at', 'Jun 15, 9:00 AM')
-                ->where('remittances.branches.0.remits.0.amount', '₱50.00')
-                ->where('remittances.branches.1.name', 'Greenheights')
-                ->where('remittances.branches.1.total', '₱1,250.00')
-                ->has('remittances.branches.1.remits', 2)
-                ->where('remittances.branches.1.remits.0.closed_by', 'Ada Groomer')
-                ->where('remittances.branches.1.remits.0.closed_at', 'Jun 15, 10:00 AM')
-                ->where('remittances.branches.1.remits.0.amount', '₱1,000.00')
-                ->where('remittances.branches.1.remits.1.closed_by', 'Ben Cashier')
-                ->where('remittances.branches.1.remits.1.closed_at', 'Jun 15, 11:30 AM')
-                ->where('remittances.branches.1.remits.1.amount', '₱250.00')
-                ->where('remittances.branches.2.name', 'Makati')
-                ->where('remittances.branches.2.total', '₱0.00')
-                ->has('remittances.branches.2.remits', 0)
-                ->where('remittances.branches.3.name', 'San Pedro')
-                ->where('remittances.branches.3.total', '₱400.00')
-                ->has('remittances.branches.3.remits', 1)
-                ->where('remittances.branches.3.remits.0.closed_by', 'Cara Lopez')
-                ->where('remittances.branches.3.remits.0.amount', '₱400.00'));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('remittances.expected_total', '₱1,700.00')
+                    ->has('remittances.branches', 4)
+                    ->where('remittances.branches.0.name', 'Closed shop')
+                    ->where('remittances.branches.0.total', '₱50.00')
+                    ->where('remittances.branches.0.remits.0.closed_by', 'Dana Clerk')
+                    ->where('remittances.branches.0.remits.0.closed_at', 'Jun 15, 9:00 AM')
+                    ->where('remittances.branches.0.remits.0.amount', '₱50.00')
+                    ->where('remittances.branches.1.name', 'Greenheights')
+                    ->where('remittances.branches.1.total', '₱1,250.00')
+                    ->has('remittances.branches.1.remits', 2)
+                    ->where('remittances.branches.1.remits.0.closed_by', 'Ada Groomer')
+                    ->where('remittances.branches.1.remits.0.closed_at', 'Jun 15, 10:00 AM')
+                    ->where('remittances.branches.1.remits.0.amount', '₱1,000.00')
+                    ->where('remittances.branches.1.remits.1.closed_by', 'Ben Cashier')
+                    ->where('remittances.branches.1.remits.1.closed_at', 'Jun 15, 11:30 AM')
+                    ->where('remittances.branches.1.remits.1.amount', '₱250.00')
+                    ->where('remittances.branches.2.name', 'Makati')
+                    ->where('remittances.branches.2.total', '₱0.00')
+                    ->has('remittances.branches.2.remits', 0)
+                    ->where('remittances.branches.3.name', 'San Pedro')
+                    ->where('remittances.branches.3.total', '₱400.00')
+                    ->has('remittances.branches.3.remits', 1)
+                    ->where('remittances.branches.3.remits.0.closed_by', 'Cara Lopez')
+                    ->where('remittances.branches.3.remits.0.amount', '₱400.00')));
     }
 
     public function test_category_trend_groups_sales_by_week_fortnight_and_month(): void
@@ -306,94 +309,100 @@ class DashboardControllerTest extends TestCase
             ->get('/backoffice/dashboard?trend=week')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('categoryTrend.grain', 'week')
-                ->where('categoryTrend.label', 'Jun 14 – Jun 20')
-                ->has('categoryTrend.categories.0.points', 7)
-                ->where('categoryTrend.categories.0.total', '₱100.00')
-                ->where('categoryTrend.categories.0.points.0.label', 'Sunday, Jun 14')
-                ->where('categoryTrend.categories.0.points.0.axis', 'Sun')
-                ->where('categoryTrend.categories.0.points.0.amount', 0)
-                ->where('categoryTrend.categories.0.points.1.label', 'Monday, Jun 15')
-                ->where('categoryTrend.categories.0.points.1.axis', 'Mon')
-                ->where('categoryTrend.categories.0.points.1.amount', 100)
-                ->where('categoryTrend.categories.0.points.1.transactions', 1)
-                ->where('categoryTrend.categories.0.points.6.axis', 'Sat'));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('categoryTrend.grain', 'week')
+                    ->where('categoryTrend.label', 'Jun 14 – Jun 20')
+                    ->has('categoryTrend.categories.0.points', 7)
+                    ->where('categoryTrend.categories.0.total', '₱100.00')
+                    ->where('categoryTrend.categories.0.points.0.label', 'Sunday, Jun 14')
+                    ->where('categoryTrend.categories.0.points.0.axis', 'Sun')
+                    ->where('categoryTrend.categories.0.points.0.amount', 0)
+                    ->where('categoryTrend.categories.0.points.1.label', 'Monday, Jun 15')
+                    ->where('categoryTrend.categories.0.points.1.axis', 'Mon')
+                    ->where('categoryTrend.categories.0.points.1.amount', 100)
+                    ->where('categoryTrend.categories.0.points.1.transactions', 1)
+                    ->where('categoryTrend.categories.0.points.6.axis', 'Sat')));
 
         $this->actingAsEmployee()
             ->get('/backoffice/dashboard?trend=two_weeks')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('categoryTrend.grain', 'two_weeks')
-                ->where('categoryTrend.label', 'Jun 7 – Jun 20')
-                ->has('categoryTrend.categories.0.points', 14)
-                ->where('categoryTrend.categories.0.total', '₱100.00')
-                ->where('categoryTrend.categories.0.points.0.label', 'Sunday, Jun 7')
-                ->where('categoryTrend.categories.0.points.0.axis', 'Jun 7')
-                ->where('categoryTrend.categories.0.points.8.label', 'Monday, Jun 15')
-                ->where('categoryTrend.categories.0.points.8.amount', 100)
-                ->where('categoryTrend.categories.0.points.13.axis', 'Jun 20'));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('categoryTrend.grain', 'two_weeks')
+                    ->where('categoryTrend.label', 'Jun 7 – Jun 20')
+                    ->has('categoryTrend.categories.0.points', 14)
+                    ->where('categoryTrend.categories.0.total', '₱100.00')
+                    ->where('categoryTrend.categories.0.points.0.label', 'Sunday, Jun 7')
+                    ->where('categoryTrend.categories.0.points.0.axis', 'Jun 7')
+                    ->where('categoryTrend.categories.0.points.8.label', 'Monday, Jun 15')
+                    ->where('categoryTrend.categories.0.points.8.amount', 100)
+                    ->where('categoryTrend.categories.0.points.13.axis', 'Jun 20')));
 
         $this->actingAsEmployee()
             ->get('/backoffice/dashboard?trend=month')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('categoryTrend.grain', 'month')
-                ->where('categoryTrend.label', 'June 2026')
-                ->has('categoryTrend.categories.0.points', 5)
-                ->where('categoryTrend.categories.0.transactions', 2)
-                ->where('categoryTrend.categories.0.total', '₱140.00')
-                ->where('categoryTrend.categories.0.points.0.label', 'Jun 1 – Jun 6')
-                ->where('categoryTrend.categories.0.points.0.axis', 'Jun 1')
-                ->where('categoryTrend.categories.0.points.0.amount', 40)
-                ->where('categoryTrend.categories.0.points.0.transactions', 1)
-                ->where('categoryTrend.categories.0.points.2.label', 'Jun 14 – Jun 20')
-                ->where('categoryTrend.categories.0.points.2.axis', 'Jun 14')
-                ->where('categoryTrend.categories.0.points.2.amount', 100)
-                ->where('categoryTrend.categories.0.points.2.transactions', 1)
-                ->where('categoryTrend.categories.0.points.4.label', 'Jun 28 – Jun 30'));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('categoryTrend.grain', 'month')
+                    ->where('categoryTrend.label', 'June 2026')
+                    ->has('categoryTrend.categories.0.points', 5)
+                    ->where('categoryTrend.categories.0.transactions', 2)
+                    ->where('categoryTrend.categories.0.total', '₱140.00')
+                    ->where('categoryTrend.categories.0.points.0.label', 'Jun 1 – Jun 6')
+                    ->where('categoryTrend.categories.0.points.0.axis', 'Jun 1')
+                    ->where('categoryTrend.categories.0.points.0.amount', 40)
+                    ->where('categoryTrend.categories.0.points.0.transactions', 1)
+                    ->where('categoryTrend.categories.0.points.2.label', 'Jun 14 – Jun 20')
+                    ->where('categoryTrend.categories.0.points.2.axis', 'Jun 14')
+                    ->where('categoryTrend.categories.0.points.2.amount', 100)
+                    ->where('categoryTrend.categories.0.points.2.transactions', 1)
+                    ->where('categoryTrend.categories.0.points.4.label', 'Jun 28 – Jun 30')));
 
         $this->actingAsEmployee()
             ->get('/backoffice/dashboard?trend=quarter')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('categoryTrend.grain', 'quarter')
-                ->where('categoryTrend.label', 'Apr – Jun 2026')
-                ->has('categoryTrend.categories.0.points', 3)
-                ->where('categoryTrend.categories.0.transactions', 3)
-                ->where('categoryTrend.categories.0.total', '₱165.00')
-                ->where('categoryTrend.categories.0.points.0.label', 'April 2026')
-                ->where('categoryTrend.categories.0.points.0.axis', 'Apr')
-                ->where('categoryTrend.categories.0.points.0.amount', 25)
-                ->where('categoryTrend.categories.0.points.1.label', 'May 2026')
-                ->where('categoryTrend.categories.0.points.1.amount', 0)
-                ->where('categoryTrend.categories.0.points.2.label', 'June 2026')
-                ->where('categoryTrend.categories.0.points.2.amount', 140)
-                ->where('categoryTrend.categories.0.points.2.transactions', 2));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('categoryTrend.grain', 'quarter')
+                    ->where('categoryTrend.label', 'Apr – Jun 2026')
+                    ->has('categoryTrend.categories.0.points', 3)
+                    ->where('categoryTrend.categories.0.transactions', 3)
+                    ->where('categoryTrend.categories.0.total', '₱165.00')
+                    ->where('categoryTrend.categories.0.points.0.label', 'April 2026')
+                    ->where('categoryTrend.categories.0.points.0.axis', 'Apr')
+                    ->where('categoryTrend.categories.0.points.0.amount', 25)
+                    ->where('categoryTrend.categories.0.points.1.label', 'May 2026')
+                    ->where('categoryTrend.categories.0.points.1.amount', 0)
+                    ->where('categoryTrend.categories.0.points.2.label', 'June 2026')
+                    ->where('categoryTrend.categories.0.points.2.amount', 140)
+                    ->where('categoryTrend.categories.0.points.2.transactions', 2)));
 
         $this->actingAsEmployee()
             ->get('/backoffice/dashboard?trend=year')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('categoryTrend.grain', 'year')
-                ->where('categoryTrend.label', '2026')
-                ->has('categoryTrend.categories.0.points', 12)
-                ->where('categoryTrend.categories.0.transactions', 3)
-                ->where('categoryTrend.categories.0.total', '₱165.00')
-                ->where('categoryTrend.categories.0.points.0.label', 'January 2026')
-                ->where('categoryTrend.categories.0.points.0.axis', 'Jan')
-                ->where('categoryTrend.categories.0.points.0.amount', 0)
-                ->where('categoryTrend.categories.0.points.3.label', 'April 2026')
-                ->where('categoryTrend.categories.0.points.3.amount', 25)
-                ->where('categoryTrend.categories.0.points.5.label', 'June 2026')
-                ->where('categoryTrend.categories.0.points.5.amount', 140)
-                ->where('categoryTrend.categories.0.points.5.transactions', 2));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('categoryTrend.grain', 'year')
+                    ->where('categoryTrend.label', '2026')
+                    ->has('categoryTrend.categories.0.points', 12)
+                    ->where('categoryTrend.categories.0.transactions', 3)
+                    ->where('categoryTrend.categories.0.total', '₱165.00')
+                    ->where('categoryTrend.categories.0.points.0.label', 'January 2026')
+                    ->where('categoryTrend.categories.0.points.0.axis', 'Jan')
+                    ->where('categoryTrend.categories.0.points.0.amount', 0)
+                    ->where('categoryTrend.categories.0.points.3.label', 'April 2026')
+                    ->where('categoryTrend.categories.0.points.3.amount', 25)
+                    ->where('categoryTrend.categories.0.points.5.label', 'June 2026')
+                    ->where('categoryTrend.categories.0.points.5.amount', 140)
+                    ->where('categoryTrend.categories.0.points.5.transactions', 2)));
 
         $this->actingAsEmployee()
             ->get('/backoffice/dashboard?trend=later')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('categoryTrend.grain', 'today')
-                ->where('categoryTrend.label', 'Today'));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('categoryTrend.grain', 'today')
+                    ->where('categoryTrend.label', 'Today')));
     }
 
     public function test_sms_credit_balance_is_shared_for_an_employee_who_can_view_it(): void
@@ -442,21 +451,23 @@ class DashboardControllerTest extends TestCase
                 ->where('remittances', null)
                 ->where('stock', null)
                 ->missing('activeStaffCount')
-                ->where('commissions.scope', 'self')
-                ->where('commissions.report.total', '₱25.00')
-                ->has('commissions.report.employees', 1)
-                ->where('commissions.report.employees.0.name', 'Ada Groomer')
-                ->where('attendance.leaves', 0)
-                ->where('attendance.overnights', 0)
                 ->where('branchOrders', [])
-                ->where('schedule', null));
+                ->where('schedule', null)
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('commissions.scope', 'self')
+                    ->where('commissions.report.total', '₱25.00')
+                    ->has('commissions.report.employees', 1)
+                    ->where('commissions.report.employees.0.name', 'Ada Groomer')
+                    ->where('attendance.leaves', 0)
+                    ->where('attendance.overnights', 0)));
 
         $this->actingAsEmployee($viewer)
             ->get('/backoffice/dashboard?preset=week')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('commissions.filters.preset', 'week')
-                ->where('commissions.report.total', '₱25.00'));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('commissions.filters.preset', 'week')
+                    ->where('commissions.report.total', '₱25.00')));
     }
 
     public function test_employee_dashboard_counts_approved_leave_days_and_overnight_nights(): void
@@ -495,16 +506,18 @@ class DashboardControllerTest extends TestCase
             ->get('/backoffice/dashboard')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('attendance.leaves', 2)
-                ->where('attendance.overnights', 2)
-                ->where('branchOrders', []));
+                ->where('branchOrders', [])
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('attendance.leaves', 2)
+                    ->where('attendance.overnights', 2)));
 
         $this->actingAsEmployee($viewer)
             ->get('/backoffice/dashboard?preset=week')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('attendance.leaves', 1)
-                ->where('attendance.overnights', 0));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('attendance.leaves', 1)
+                    ->where('attendance.overnights', 0)));
     }
 
     public function test_sales_viewer_receives_branch_sales_and_every_commission(): void
@@ -524,16 +537,17 @@ class DashboardControllerTest extends TestCase
             ->get('/backoffice/dashboard')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('pulse.metrics.0.label', 'Revenue')
-                ->where('commissions.scope', 'all')
-                ->where('commissions.report.total', '₱65.00')
-                ->has('commissions.report.employees', 2)
-                ->where('commissions.report.employees.0.name', 'Ben Cashier')
                 ->where('stock', null)
                 ->missing('activeStaffCount')
                 ->where('attendance', null)
                 ->where('cashAdvances', null)
-                ->where('schedule', null));
+                ->where('schedule', null)
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('pulse.metrics.0.label', 'Revenue')
+                    ->where('commissions.scope', 'all')
+                    ->where('commissions.report.total', '₱65.00')
+                    ->has('commissions.report.employees', 2)
+                    ->where('commissions.report.employees.0.name', 'Ben Cashier')));
     }
 
     public function test_staff_manager_sees_employee_requests_and_the_filing_calendar(): void
@@ -586,45 +600,47 @@ class DashboardControllerTest extends TestCase
             ->get('/backoffice/dashboard')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('schedule.month', '2026-06')
-                ->where('schedule.label', 'June 2026')
-                ->where('schedule.previous', '2026-05')
-                ->where('schedule.next', '2026-07')
-                ->has('schedule.requests', 2)
-                ->where('schedule.requests.0.type', 'overtime')
-                ->where('schedule.requests.0.employee', 'Ben Cashier')
-                ->where('schedule.requests.1.type', 'leave')
-                ->where('schedule.requests.1.employee', 'Ada Groomer')
-                ->where('schedule.requests.1.reason', 'Family day')
-                ->has('schedule.events', 2)
-                ->where('schedule.events.0.type', 'overnight')
-                ->where('schedule.events.0.employee', 'Ben Cashier')
-                ->where('schedule.events.0.status', 'approved')
-                ->where('schedule.events.0.dates', ['2026-06-14', '2026-06-15'])
-                ->where('schedule.events.1.type', 'leave')
-                ->where('schedule.events.1.status', 'pending')
-                ->where('schedule.events.1.dates', ['2026-06-16', '2026-06-17', '2026-06-18'])
-                ->has('schedule.holidays', 1)
-                ->where('schedule.holidays.0.name', 'Independence Day')
-                ->where('schedule.holidays.0.type', 'regular')
-                ->where('schedule.holidays.0.date', '2026-06-12'));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('schedule.month', '2026-06')
+                    ->where('schedule.label', 'June 2026')
+                    ->where('schedule.previous', '2026-05')
+                    ->where('schedule.next', '2026-07')
+                    ->has('schedule.requests', 2)
+                    ->where('schedule.requests.0.type', 'overtime')
+                    ->where('schedule.requests.0.employee', 'Ben Cashier')
+                    ->where('schedule.requests.1.type', 'leave')
+                    ->where('schedule.requests.1.employee', 'Ada Groomer')
+                    ->where('schedule.requests.1.reason', 'Family day')
+                    ->has('schedule.events', 2)
+                    ->where('schedule.events.0.type', 'overnight')
+                    ->where('schedule.events.0.employee', 'Ben Cashier')
+                    ->where('schedule.events.0.status', 'approved')
+                    ->where('schedule.events.0.dates', ['2026-06-14', '2026-06-15'])
+                    ->where('schedule.events.1.type', 'leave')
+                    ->where('schedule.events.1.status', 'pending')
+                    ->where('schedule.events.1.dates', ['2026-06-16', '2026-06-17', '2026-06-18'])
+                    ->has('schedule.holidays', 1)
+                    ->where('schedule.holidays.0.name', 'Independence Day')
+                    ->where('schedule.holidays.0.type', 'regular')
+                    ->where('schedule.holidays.0.date', '2026-06-12')));
 
         $this->actingAsEmployee($manager)
             ->get('/backoffice/dashboard?month=2026-07')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('schedule.month', '2026-07')
-                ->has('schedule.requests', 2)
-                ->has('schedule.events', 1)
-                ->where('schedule.events.0.dates', ['2026-07-02'])
-                ->has('schedule.holidays', 1)
-                ->where('schedule.holidays.0.name', 'City festival')
-                ->where('schedule.holidays.0.date', '2026-07-04'));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('schedule.month', '2026-07')
+                    ->has('schedule.requests', 2)
+                    ->has('schedule.events', 1)
+                    ->where('schedule.events.0.dates', ['2026-07-02'])
+                    ->has('schedule.holidays', 1)
+                    ->where('schedule.holidays.0.name', 'City festival')
+                    ->where('schedule.holidays.0.date', '2026-07-04')));
 
         $this->actingAsEmployee($manager)
             ->get('/backoffice/dashboard?month=nope')
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->where('schedule.month', '2026-06'));
+            ->assertInertia(fn (Assert $page) => $page->loadDeferredProps(fn (Assert $loaded) => $loaded->where('schedule.month', '2026-06')));
     }
 
     public function test_staff_manager_sees_every_commission(): void
@@ -636,8 +652,9 @@ class DashboardControllerTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('pulse', null)
-                ->where('commissions.scope', 'all')
-                ->missing('activeStaffCount'));
+                ->missing('activeStaffCount')
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('commissions.scope', 'all')));
     }
 
     public function test_inventory_viewer_receives_low_stock_without_sales_figures(): void
@@ -657,9 +674,10 @@ class DashboardControllerTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('pulse', null)
-                ->where('stock.low.0.product', 'Bowl')
-                ->where('stock.low.0.status', 'Out of stock')
-                ->where('stock.low.0.quantity', 0));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('stock.low.0.product', 'Bowl')
+                    ->where('stock.low.0.status', 'Out of stock')
+                    ->where('stock.low.0.quantity', 0)));
     }
 
     public function test_dashboard_lists_open_and_online_orders_for_each_branch(): void
@@ -696,29 +714,30 @@ class DashboardControllerTest extends TestCase
             ->get('/backoffice/dashboard')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->has('branchOrders', 2)
-                ->where('branchOrders.0.name', 'Greenheights')
-                ->where('branchOrders.0.pos_href', route('pos.index', $greenheights))
-                ->where('branchOrders.0.sales_label', '₱0.00')
-                ->where('branchOrders.0.sales_payments', [])
-                ->where('branchOrders.0.start_cash.amount_label', '—')
-                ->where('branchOrders.0.start_cash.counts', [])
-                ->where('branchOrders.0.close_cash.amount_label', '—')
-                ->where('branchOrders.0.close_cash.variance_label', null)
-                ->where('branchOrders.0.close_cash.counts', [])
-                ->where('branchOrders.0.activities', [])
-                ->has('branchOrders.0.open', 1)
-                ->where('branchOrders.0.open.0.name', 'Walk-in hold')
-                ->where('branchOrders.0.open.0.total_label', '₱80.00')
-                ->has('branchOrders.0.online', 1)
-                ->where('branchOrders.0.online.0.number', $online->number)
-                ->where('branchOrders.0.online.0.customer', 'Maya Cruz')
-                ->where('branchOrders.0.online.0.status_label', 'Preparing Order')
-                ->where('branchOrders.0.online.0.total_label', '₱120.00')
-                ->where('branchOrders.0.online.0.href', route('shop.orders.show', $online))
-                ->where('branchOrders.1.name', 'San Pedro')
-                ->has('branchOrders.1.open', 1)
-                ->where('branchOrders.1.online', []));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->has('branchOrders', 2)
+                    ->where('branchOrders.0.name', 'Greenheights')
+                    ->where('branchOrders.0.pos_href', route('pos.index', $greenheights))
+                    ->where('branchOrders.0.sales_label', '₱0.00')
+                    ->where('branchOrders.0.sales_payments', [])
+                    ->where('branchOrders.0.start_cash.amount_label', '—')
+                    ->where('branchOrders.0.start_cash.counts', [])
+                    ->where('branchOrders.0.close_cash.amount_label', '—')
+                    ->where('branchOrders.0.close_cash.variance_label', null)
+                    ->where('branchOrders.0.close_cash.counts', [])
+                    ->where('branchOrders.0.activities', [])
+                    ->has('branchOrders.0.open', 1)
+                    ->where('branchOrders.0.open.0.name', 'Walk-in hold')
+                    ->where('branchOrders.0.open.0.total_label', '₱80.00')
+                    ->has('branchOrders.0.online', 1)
+                    ->where('branchOrders.0.online.0.number', $online->number)
+                    ->where('branchOrders.0.online.0.customer', 'Maya Cruz')
+                    ->where('branchOrders.0.online.0.status_label', 'Preparing Order')
+                    ->where('branchOrders.0.online.0.total_label', '₱120.00')
+                    ->where('branchOrders.0.online.0.href', route('shop.orders.show', $online))
+                    ->where('branchOrders.1.name', 'San Pedro')
+                    ->has('branchOrders.1.open', 1)
+                    ->where('branchOrders.1.online', [])));
     }
 
     public function test_todays_activities_show_branch_sales_cash_and_shift_events(): void
@@ -844,56 +863,57 @@ class DashboardControllerTest extends TestCase
             ->get('/backoffice/dashboard')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('branchOrders.0.name', 'Greenheights')
-                ->where('branchOrders.0.sales_label', '₱280.00')
-                ->where('branchOrders.0.sales_payments', [
-                    ['name' => 'Cash', 'amount_label' => '₱200.00'],
-                    ['name' => 'Card', 'amount_label' => '₱80.00'],
-                ])
-                ->where('branchOrders.0.start_cash.title', 'Start Cash')
-                ->where('branchOrders.0.start_cash.amount_label', '₱1,000.00')
-                ->where('branchOrders.0.start_cash.fields.0.value', 'Hazel Brosas · #10001')
-                ->where('branchOrders.0.start_cash.counts', [])
-                ->where('branchOrders.0.close_cash.amount_label', '—')
-                ->where('branchOrders.0.close_cash.variance_label', null)
-                ->where('branchOrders.0.close_cash.counts', [])
-                ->has('branchOrders.0.activities', 7)
-                ->where('branchOrders.0.activities.0.title', 'Refund')
-                ->where('branchOrders.0.activities.0.amount_label', '-₱40.00')
-                ->where('branchOrders.0.activities.0.time', 'Jun 15, 11:45 AM')
-                ->where('branchOrders.0.activities.0.receipt.number', 'POS-BACK')
-                ->where('branchOrders.0.activities.0.receipt.is_refunded', true)
-                ->where('branchOrders.0.activities.0.receipt.total', '₱40.00')
-                ->where('branchOrders.0.activities.1.title', 'Cash out')
-                ->where('branchOrders.0.activities.1.amount_label', '-₱20.00')
-                ->where('branchOrders.1.name', 'San Pedro')
-                ->where('branchOrders.1.sales_label', '₱60.00')
-                ->where('branchOrders.1.sales_payments', [
-                    ['name' => 'Cash', 'amount_label' => '₱60.00'],
-                ])
-                ->where('branchOrders.1.start_cash.amount_label', '₱500.00')
-                ->where('branchOrders.1.start_cash.counts', [
-                    ['denomination' => '₱500.00', 'quantity' => 1, 'total' => '₱500.00'],
-                ])
-                ->where('branchOrders.1.close_cash.amount_label', '₱480.00')
-                ->where('branchOrders.1.close_cash.variance_label', 'Short ₱20.00')
-                ->where('branchOrders.1.close_cash.fields.0.label', 'Closed by')
-                ->where('branchOrders.1.close_cash.fields.0.value', 'Robin Santiago · #10001')
-                ->where('branchOrders.1.close_cash.counts', [
-                    ['denomination' => '₱200.00', 'quantity' => 2, 'total' => '₱400.00'],
-                ])
-                ->where('branchOrders.1.activities.0.title', 'Closing cash')
-                ->where('branchOrders.1.activities.0.amount_label', '₱480.00')
-                ->where('branchOrders.1.activities.0.counts', [
-                    ['denomination' => '₱200.00', 'quantity' => 2, 'total' => '₱400.00'],
-                ])
-                ->where('branchOrders.1.activities.1.title', 'Transaction')
-                ->where('branchOrders.1.activities.1.counts', null)
-                ->where('branchOrders.1.activities.2.title', 'Starting cash')
-                ->where('branchOrders.1.activities.2.amount_label', '₱500.00')
-                ->where('branchOrders.1.activities.2.counts', [
-                    ['denomination' => '₱500.00', 'quantity' => 1, 'total' => '₱500.00'],
-                ]));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('branchOrders.0.activities.0.receipt.number', 'POS-BACK')
+                    ->where('branchOrders.0.activities.0.receipt.is_refunded', true)
+                    ->where('branchOrders.0.activities.0.receipt.total', '₱40.00')
+                    ->where('branchOrders.0.name', 'Greenheights')
+                    ->where('branchOrders.0.sales_label', '₱280.00')
+                    ->where('branchOrders.0.sales_payments', [
+                        ['name' => 'Cash', 'amount_label' => '₱200.00'],
+                        ['name' => 'Card', 'amount_label' => '₱80.00'],
+                    ])
+                    ->where('branchOrders.0.start_cash.title', 'Start Cash')
+                    ->where('branchOrders.0.start_cash.amount_label', '₱1,000.00')
+                    ->where('branchOrders.0.start_cash.fields.0.value', 'Hazel Brosas · #10001')
+                    ->where('branchOrders.0.start_cash.counts', [])
+                    ->where('branchOrders.0.close_cash.amount_label', '—')
+                    ->where('branchOrders.0.close_cash.variance_label', null)
+                    ->where('branchOrders.0.close_cash.counts', [])
+                    ->has('branchOrders.0.activities', 7)
+                    ->where('branchOrders.0.activities.0.title', 'Refund')
+                    ->where('branchOrders.0.activities.0.amount_label', '-₱40.00')
+                    ->where('branchOrders.0.activities.0.time', 'Jun 15, 11:45 AM')
+                    ->where('branchOrders.0.activities.1.title', 'Cash out')
+                    ->where('branchOrders.0.activities.1.amount_label', '-₱20.00')
+                    ->where('branchOrders.1.name', 'San Pedro')
+                    ->where('branchOrders.1.sales_label', '₱60.00')
+                    ->where('branchOrders.1.sales_payments', [
+                        ['name' => 'Cash', 'amount_label' => '₱60.00'],
+                    ])
+                    ->where('branchOrders.1.start_cash.amount_label', '₱500.00')
+                    ->where('branchOrders.1.start_cash.counts', [
+                        ['denomination' => '₱500.00', 'quantity' => 1, 'total' => '₱500.00'],
+                    ])
+                    ->where('branchOrders.1.close_cash.amount_label', '₱480.00')
+                    ->where('branchOrders.1.close_cash.variance_label', 'Short ₱20.00')
+                    ->where('branchOrders.1.close_cash.fields.0.label', 'Closed by')
+                    ->where('branchOrders.1.close_cash.fields.0.value', 'Robin Santiago · #10001')
+                    ->where('branchOrders.1.close_cash.counts', [
+                        ['denomination' => '₱200.00', 'quantity' => 2, 'total' => '₱400.00'],
+                    ])
+                    ->where('branchOrders.1.activities.0.title', 'Closing cash')
+                    ->where('branchOrders.1.activities.0.amount_label', '₱480.00')
+                    ->where('branchOrders.1.activities.0.counts', [
+                        ['denomination' => '₱200.00', 'quantity' => 2, 'total' => '₱400.00'],
+                    ])
+                    ->where('branchOrders.1.activities.1.title', 'Transaction')
+                    ->where('branchOrders.1.activities.1.counts', null)
+                    ->where('branchOrders.1.activities.2.title', 'Starting cash')
+                    ->where('branchOrders.1.activities.2.amount_label', '₱500.00')
+                    ->where('branchOrders.1.activities.2.counts', [
+                        ['denomination' => '₱500.00', 'quantity' => 1, 'total' => '₱500.00'],
+                    ])));
     }
 
     public function test_employee_dashboard_lists_their_cash_advances(): void
@@ -916,11 +936,12 @@ class DashboardControllerTest extends TestCase
             ->get('/backoffice/dashboard')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->has('cashAdvances', 1)
-                ->where('cashAdvances.0.amount', '₱500.00')
-                ->where('cashAdvances.0.reason', 'Emergency')
-                ->where('cashAdvances.0.status_label', 'Pending')
-                ->where('cashAdvances.0.requested_on', 'Nov 7, 2026'));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->has('cashAdvances', 1)
+                    ->where('cashAdvances.0.amount', '₱500.00')
+                    ->where('cashAdvances.0.reason', 'Emergency')
+                    ->where('cashAdvances.0.status_label', 'Pending')
+                    ->where('cashAdvances.0.requested_on', 'Nov 7, 2026')));
     }
 
     public function test_shift_activity_lists_a_hotel_payment_by_the_amount_paid(): void
@@ -958,15 +979,16 @@ class DashboardControllerTest extends TestCase
             ->get('/backoffice/dashboard')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('branchOrders.0.activities', fn ($rows) => $rows->contains(
-                    fn ($row) => $row['title'] === 'Hotel payment'
-                        && $row['detail'] === 'Mina Cruz'
-                        && $row['amount_label'] === '₱500.00'
-                        && $row['receipt'] === null
-                        && collect($row['fields'])->contains(
-                            fn (array $field): bool => $field['label'] === 'Client' && $field['value'] === 'Mina Cruz',
-                        ),
-                ) && $rows->doesntContain(fn ($row) => $row['title'] === 'Cash in')));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('branchOrders.0.activities', fn ($rows) => $rows->contains(
+                        fn ($row) => $row['title'] === 'Hotel payment'
+                            && $row['detail'] === 'Mina Cruz'
+                            && $row['amount_label'] === '₱500.00'
+                            && $row['receipt'] === null
+                            && collect($row['fields'])->contains(
+                                fn (array $field): bool => $field['label'] === 'Client' && $field['value'] === 'Mina Cruz',
+                            ),
+                    ) && $rows->doesntContain(fn ($row) => $row['title'] === 'Cash in'))));
     }
 
     public function test_shift_activity_lists_hotel_check_in_and_check_out(): void
@@ -1020,48 +1042,49 @@ class DashboardControllerTest extends TestCase
             ->get('/backoffice/dashboard')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('branchOrders.0.activities', fn ($rows) => $rows->contains(
-                    fn ($row) => $row['title'] === 'Hotel check-in'
-                        && $row['detail'] === 'Mina Cruz · Mochi · Suite · Jun 15, 2026 – Jun 16, 2026'
-                        && $row['time'] === 'Jun 15, 9:30 AM'
-                        && $row['amount_label'] === ''
-                        && collect($row['fields'])->contains(
-                            fn (array $field): bool => $field['label'] === 'Pets' && $field['value'] === 'Mochi · Aspin · Male',
-                        )
-                        && collect($row['fields'])->contains(
-                            fn (array $field): bool => $field['label'] === 'Contact' && $field['value'] === '09171234567',
-                        )
-                        && collect($row['fields'])->contains(
-                            fn (array $field): bool => $field['label'] === 'Address' && $field['value'] === '12 Rizal St',
-                        )
-                        && collect($row['fields'])->contains(
-                            fn (array $field): bool => $field['label'] === 'Pod' && $field['value'] === 'Suite',
-                        )
-                        && collect($row['fields'])->contains(
-                            fn (array $field): bool => $field['label'] === 'Stay dates' && $field['value'] === 'Jun 15, 2026 – Jun 16, 2026',
-                        )
-                        && collect($row['fields'])->contains(
-                            fn (array $field): bool => $field['label'] === 'Checked in by' && $field['value'] === 'Hazel Brosas · #10001',
-                        ),
-                ) && $rows->contains(
-                    fn ($row) => $row['title'] === 'Hotel check-out'
-                        && $row['detail'] === 'Mina Cruz · Mochi · Suite · Jun 15, 2026 – Jun 16, 2026'
-                        && $row['time'] === 'Jun 15, 11:30 AM'
-                        && collect($row['fields'])->contains(
-                            fn (array $field): bool => $field['label'] === 'Checked out by' && $field['value'] === 'Robin Santiago · #10002',
-                        )
-                        && collect($row['fields'])->doesntContain(
-                            fn (array $field): bool => $field['label'] === 'Address',
-                        ),
-                ) && $rows->contains(
-                    fn ($row) => $row['title'] === 'Hotel check-out'
-                        && $row['detail'] === 'Leo Santos · Suite · Jun 14, 2026 – Jun 16, 2026'
-                        && collect($row['fields'])->contains(
-                            fn (array $field): bool => $field['label'] === 'Stay dates' && $field['value'] === 'Jun 14, 2026 – Jun 16, 2026',
-                        ),
-                ) && $rows->doesntContain(
-                    fn ($row) => $row['title'] === 'Hotel check-in' && str_contains($row['detail'], 'Leo Santos'),
-                )));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('branchOrders.0.activities', fn ($rows) => $rows->contains(
+                        fn ($row) => $row['title'] === 'Hotel check-in'
+                            && $row['detail'] === 'Mina Cruz · Mochi · Suite · Jun 15, 2026 – Jun 16, 2026'
+                            && $row['time'] === 'Jun 15, 9:30 AM'
+                            && $row['amount_label'] === ''
+                            && collect($row['fields'])->contains(
+                                fn (array $field): bool => $field['label'] === 'Pets' && $field['value'] === 'Mochi · Aspin · Male',
+                            )
+                            && collect($row['fields'])->contains(
+                                fn (array $field): bool => $field['label'] === 'Contact' && $field['value'] === '09171234567',
+                            )
+                            && collect($row['fields'])->contains(
+                                fn (array $field): bool => $field['label'] === 'Address' && $field['value'] === '12 Rizal St',
+                            )
+                            && collect($row['fields'])->contains(
+                                fn (array $field): bool => $field['label'] === 'Pod' && $field['value'] === 'Suite',
+                            )
+                            && collect($row['fields'])->contains(
+                                fn (array $field): bool => $field['label'] === 'Stay dates' && $field['value'] === 'Jun 15, 2026 – Jun 16, 2026',
+                            )
+                            && collect($row['fields'])->contains(
+                                fn (array $field): bool => $field['label'] === 'Checked in by' && $field['value'] === 'Hazel Brosas · #10001',
+                            ),
+                    ) && $rows->contains(
+                        fn ($row) => $row['title'] === 'Hotel check-out'
+                            && $row['detail'] === 'Mina Cruz · Mochi · Suite · Jun 15, 2026 – Jun 16, 2026'
+                            && $row['time'] === 'Jun 15, 11:30 AM'
+                            && collect($row['fields'])->contains(
+                                fn (array $field): bool => $field['label'] === 'Checked out by' && $field['value'] === 'Robin Santiago · #10002',
+                            )
+                            && collect($row['fields'])->doesntContain(
+                                fn (array $field): bool => $field['label'] === 'Address',
+                            ),
+                    ) && $rows->contains(
+                        fn ($row) => $row['title'] === 'Hotel check-out'
+                            && $row['detail'] === 'Leo Santos · Suite · Jun 14, 2026 – Jun 16, 2026'
+                            && collect($row['fields'])->contains(
+                                fn (array $field): bool => $field['label'] === 'Stay dates' && $field['value'] === 'Jun 14, 2026 – Jun 16, 2026',
+                            ),
+                    ) && $rows->doesntContain(
+                        fn ($row) => $row['title'] === 'Hotel check-in' && str_contains($row['detail'], 'Leo Santos'),
+                    ))));
     }
 
     public function test_shift_activity_transaction_includes_the_receipt_details(): void
@@ -1128,43 +1151,44 @@ class DashboardControllerTest extends TestCase
             ->get('/backoffice/dashboard')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('branchOrders.0.activities.0.title', 'Transaction')
-                ->where('branchOrders.0.activities.0.detail', 'POS-DETAIL · Hazel Brosas · Cash')
-                ->where('branchOrders.0.activities.0.amount_label', '₱239.00')
-                ->where('branchOrders.0.activities.0.receipt.number', 'POS-DETAIL')
-                ->where('branchOrders.0.activities.0.receipt.sold_at', 'Jun 15, 2026 10:00 AM')
-                ->where('branchOrders.0.activities.0.receipt.branch', 'Greenheights')
-                ->where('branchOrders.0.activities.0.receipt.cashier', 'Hazel Brosas')
-                ->where('branchOrders.0.activities.0.receipt.employee_number', '10001')
-                ->where('branchOrders.0.activities.0.receipt.delivery', 'Pickup')
-                ->where('branchOrders.0.activities.0.receipt.subtotal', '₱200.00')
-                ->where('branchOrders.0.activities.0.receipt.delivery_fee', '₱15.00')
-                ->where('branchOrders.0.activities.0.receipt.tax', '₱24.00')
-                ->where('branchOrders.0.activities.0.receipt.total', '₱239.00')
-                ->where('branchOrders.0.activities.0.receipt.is_refunded', false)
-                ->where('branchOrders.0.activities.0.receipt.items.0.product', 'The Full Pluf')
-                ->where('branchOrders.0.activities.0.receipt.items.0.variant', 'Large')
-                ->where('branchOrders.0.activities.0.receipt.items.0.quantity', 2)
-                ->where('branchOrders.0.activities.0.receipt.items.0.unit_price', '₱100.00')
-                ->where('branchOrders.0.activities.0.receipt.items.0.line_total', '₱200.00')
-                ->where('branchOrders.0.activities.0.receipt.items.0.notes', 'No onions')
-                ->where('branchOrders.0.activities.0.receipt.items.0.modifiers.0.name', 'Sauce')
-                ->where('branchOrders.0.activities.0.receipt.items.0.modifiers.0.option', 'Gravy')
-                ->where('branchOrders.0.activities.0.receipt.payments.0.name', 'Cash')
-                ->where('branchOrders.0.activities.0.receipt.payments.0.amount', '₱239.00')
-                ->where('branchOrders.0.activities.0.receipt.payments.0.tendered', '₱250.00')
-                ->where('branchOrders.0.activities.0.receipt.payments.0.change', '₱11.00')
-                ->where('branchOrders.0.activities.0.receipt.taxes.0.name', 'VAT')
-                ->where('branchOrders.0.activities.0.receipt.taxes.0.amount', '₱24.00')
-                ->where('branchOrders.0.activities.0.receipt.commissions.0.employee_name', 'Ada Groomer')
-                ->where('branchOrders.0.activities.0.receipt.commissions.0.employee_number', '30001')
-                ->where('branchOrders.0.activities.0.receipt.commissions.0.role', 'Assigned')
-                ->where('branchOrders.0.activities.0.receipt.commissions.0.item', 'The Full Pluf · Large')
-                ->where('branchOrders.0.activities.0.receipt.commissions.0.amount', '₱20.00')
-                ->where('branchOrders.0.activities.1.title', 'Starting cash')
-                ->where('branchOrders.0.activities.1.receipt', null)
-                ->where('branchOrders.0.activities.1.fields.0.label', 'Opened by')
-                ->where('branchOrders.0.activities.1.fields.0.value', 'Hazel Brosas · #10001'));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('branchOrders.0.activities.0.receipt.number', 'POS-DETAIL')
+                    ->where('branchOrders.0.activities.0.receipt.sold_at', 'Jun 15, 2026 10:00 AM')
+                    ->where('branchOrders.0.activities.0.receipt.branch', 'Greenheights')
+                    ->where('branchOrders.0.activities.0.receipt.cashier', 'Hazel Brosas')
+                    ->where('branchOrders.0.activities.0.receipt.employee_number', '10001')
+                    ->where('branchOrders.0.activities.0.receipt.delivery', 'Pickup')
+                    ->where('branchOrders.0.activities.0.receipt.subtotal', '₱200.00')
+                    ->where('branchOrders.0.activities.0.receipt.delivery_fee', '₱15.00')
+                    ->where('branchOrders.0.activities.0.receipt.tax', '₱24.00')
+                    ->where('branchOrders.0.activities.0.receipt.total', '₱239.00')
+                    ->where('branchOrders.0.activities.0.receipt.is_refunded', false)
+                    ->where('branchOrders.0.activities.0.receipt.items.0.product', 'The Full Pluf')
+                    ->where('branchOrders.0.activities.0.receipt.items.0.variant', 'Large')
+                    ->where('branchOrders.0.activities.0.receipt.items.0.quantity', 2)
+                    ->where('branchOrders.0.activities.0.receipt.items.0.unit_price', '₱100.00')
+                    ->where('branchOrders.0.activities.0.receipt.items.0.line_total', '₱200.00')
+                    ->where('branchOrders.0.activities.0.receipt.items.0.notes', 'No onions')
+                    ->where('branchOrders.0.activities.0.receipt.items.0.modifiers.0.name', 'Sauce')
+                    ->where('branchOrders.0.activities.0.receipt.items.0.modifiers.0.option', 'Gravy')
+                    ->where('branchOrders.0.activities.0.receipt.payments.0.name', 'Cash')
+                    ->where('branchOrders.0.activities.0.receipt.payments.0.amount', '₱239.00')
+                    ->where('branchOrders.0.activities.0.receipt.payments.0.tendered', '₱250.00')
+                    ->where('branchOrders.0.activities.0.receipt.payments.0.change', '₱11.00')
+                    ->where('branchOrders.0.activities.0.receipt.taxes.0.name', 'VAT')
+                    ->where('branchOrders.0.activities.0.receipt.taxes.0.amount', '₱24.00')
+                    ->where('branchOrders.0.activities.0.receipt.commissions.0.employee_name', 'Ada Groomer')
+                    ->where('branchOrders.0.activities.0.receipt.commissions.0.employee_number', '30001')
+                    ->where('branchOrders.0.activities.0.receipt.commissions.0.role', 'Assigned')
+                    ->where('branchOrders.0.activities.0.receipt.commissions.0.item', 'The Full Pluf · Large')
+                    ->where('branchOrders.0.activities.0.receipt.commissions.0.amount', '₱20.00')
+                    ->where('branchOrders.0.activities.0.title', 'Transaction')
+                    ->where('branchOrders.0.activities.0.detail', 'POS-DETAIL · Hazel Brosas · Cash')
+                    ->where('branchOrders.0.activities.0.amount_label', '₱239.00')
+                    ->where('branchOrders.0.activities.1.title', 'Starting cash')
+                    ->where('branchOrders.0.activities.1.receipt', null)
+                    ->where('branchOrders.0.activities.1.fields.0.label', 'Opened by')
+                    ->where('branchOrders.0.activities.1.fields.0.value', 'Hazel Brosas · #10001')));
     }
 
     public function test_calendar_shows_guests_after_they_check_out(): void
@@ -1205,15 +1229,16 @@ class DashboardControllerTest extends TestCase
             ->get('/backoffice/dashboard')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->has('schedule.guests', 2)
-                ->where('schedule.guests.0.client', 'Mina Cruz')
-                ->where('schedule.guests.0.pets', 'Biscuit')
-                ->where('schedule.guests.0.pod_type', 'Small dog')
-                ->where('schedule.guests.0.paid_label', '₱250.00')
-                ->where('schedule.guests.0.branch', 'North')
-                ->where('schedule.guests.0.dates', ['2026-06-14', '2026-06-15'])
-                ->where('schedule.guests.1.client', 'Gone Guest')
-                ->where('schedule.guests.1.dates', ['2026-06-14', '2026-06-15', '2026-06-16']));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->has('schedule.guests', 2)
+                    ->where('schedule.guests.0.client', 'Mina Cruz')
+                    ->where('schedule.guests.0.pets', 'Biscuit')
+                    ->where('schedule.guests.0.pod_type', 'Small dog')
+                    ->where('schedule.guests.0.paid_label', '₱250.00')
+                    ->where('schedule.guests.0.branch', 'North')
+                    ->where('schedule.guests.0.dates', ['2026-06-14', '2026-06-15'])
+                    ->where('schedule.guests.1.client', 'Gone Guest')
+                    ->where('schedule.guests.1.dates', ['2026-06-14', '2026-06-15', '2026-06-16'])));
     }
 
     /**

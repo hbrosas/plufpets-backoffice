@@ -1,5 +1,6 @@
 <script setup>
-import { Head } from '@inertiajs/vue3';
+import { Deferred, Head } from '@inertiajs/vue3';
+import PagePulse from '../../components/PagePulse.vue';
 import ReportPeriodFilter from '../../components/ReportPeriodFilter.vue';
 import ReportTable from '../../components/ReportTable.vue';
 import AdminLayout from '../../layouts/AdminLayout.vue';
@@ -8,7 +9,7 @@ defineOptions({ layout: AdminLayout });
 
 defineProps({
     filters: { type: Object, required: true },
-    inventory: { type: Object, required: true },
+    inventory: { type: Object, default: null },
 });
 </script>
 
@@ -19,6 +20,10 @@ defineProps({
         <ReportPeriodFilter action="/backoffice/reports/inventory" export-url="/backoffice/reports/inventory/export" :filters="filters" />
     </Teleport>
 
+    <Deferred data="inventory">
+        <template #fallback>
+            <PagePulse />
+        </template>
     <div class="mx-auto flex w-full max-w-6xl flex-col gap-6">
         <div class="grid gap-4 sm:grid-cols-3">
             <article class="flex flex-col gap-2 rounded-2xl border border-mist bg-white p-5 dark:border-white/10 dark:bg-white/5">
@@ -37,4 +42,5 @@ defineProps({
         <ReportTable title="Movement" :columns="[{ key: 'label', label: 'Movement' }, { key: 'quantity', label: 'Quantity' }]" :rows="inventory.movement" />
         <ReportTable title="Stock on hand" :columns="[{ key: 'product', label: 'Product' }, { key: 'variant', label: 'Variant' }, { key: 'branch', label: 'Branch' }, { key: 'quantity', label: 'On hand' }, { key: 'value', label: 'Value' }]" :rows="inventory.items" empty="No products on hand." />
     </div>
+    </Deferred>
 </template>

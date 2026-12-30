@@ -23,7 +23,7 @@ class ShopCatalog
      *     promotion: array{text: string, background_color: string, text_color: string}|null
      * }
      */
-    public function page(Request $request): array
+    public function page(Request $request, bool $withProducts = true): array
     {
         $branches = Branch::query()
             ->operational()
@@ -46,7 +46,7 @@ class ShopCatalog
             ])->all(),
             'branch' => $branch instanceof Branch ? ['id' => $branch->id, 'name' => $branch->name] : null,
             'categories' => $categories,
-            'products' => $branch instanceof Branch ? $this->products($branch) : [],
+            'products' => $withProducts && $branch instanceof Branch ? $this->products($branch) : [],
             'filters' => [
                 'branch' => $branch instanceof Branch ? $branch->id : null,
                 'q' => $search,

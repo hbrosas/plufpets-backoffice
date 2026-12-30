@@ -25,7 +25,12 @@ class HomeController extends Controller
 {
     public function index(Request $request, ShopCatalog $catalog): Response
     {
-        return Inertia::render('Site/Home', $catalog->page($request));
+        $page = $catalog->page($request, withProducts: false);
+
+        return Inertia::render('Site/Home', [
+            ...$page,
+            'products' => Inertia::defer(fn () => $catalog->page($request)['products']),
+        ]);
     }
 
     public function checkout(Request $request): Response

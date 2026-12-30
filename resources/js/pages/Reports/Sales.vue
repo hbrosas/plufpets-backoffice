@@ -1,5 +1,6 @@
 <script setup>
-import { Head } from '@inertiajs/vue3';
+import { Deferred, Head } from '@inertiajs/vue3';
+import PagePulse from '../../components/PagePulse.vue';
 import ReportPeriodFilter from '../../components/ReportPeriodFilter.vue';
 import ReportTable from '../../components/ReportTable.vue';
 import SalesBarChart from '../../components/SalesBarChart.vue';
@@ -10,7 +11,7 @@ defineOptions({ layout: AdminLayout });
 defineProps({
     filters: { type: Object, required: true },
     branches: { type: Array, required: true },
-    sales: { type: Object, required: true },
+    sales: { type: Object, default: null },
 });
 </script>
 
@@ -21,6 +22,10 @@ defineProps({
         <ReportPeriodFilter action="/backoffice/reports/sales" export-url="/backoffice/reports/sales/export" :branches="branches" :filters="filters" />
     </Teleport>
 
+    <Deferred data="sales">
+        <template #fallback>
+            <PagePulse />
+        </template>
     <div class="mx-auto flex w-full max-w-6xl flex-col gap-6">
         <SalesBarChart :chart="sales.chart" />
         <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -46,4 +51,5 @@ defineProps({
         <ReportTable title="By branch" :columns="[{ key: 'name', label: 'Branch' }, { key: 'receipts', label: 'Receipts' }, { key: 'total', label: 'Sales' }]" :rows="sales.branches" />
         <ReportTable title="By payment method" :columns="[{ key: 'name', label: 'Method' }, { key: 'receipts', label: 'Receipts' }, { key: 'total', label: 'Sales' }]" :rows="sales.payments" />
     </div>
+    </Deferred>
 </template>

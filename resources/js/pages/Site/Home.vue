@@ -1,6 +1,7 @@
 <script setup>
-import { Link, router } from '@inertiajs/vue3';
+import { Deferred, Link, router } from '@inertiajs/vue3';
 import { computed, onUnmounted, ref, watch } from 'vue';
+import PagePulse from '../../components/PagePulse.vue';
 import { formatPeso } from '../../formatPeso';
 import SiteLayout from '../../layouts/SiteLayout.vue';
 
@@ -23,7 +24,7 @@ const props = defineProps({
     },
     products: {
         type: Array,
-        required: true,
+        default: undefined,
     },
     filters: {
         type: Object,
@@ -68,12 +69,13 @@ let addedNoticeTimer = null;
 
 const cartCount = computed(() => cart.value.reduce((total, line) => total + line.quantity, 0));
 const cartTotal = computed(() => cart.value.reduce((total, line) => total + Number(line.price) * line.quantity, 0));
-const categoryOptions = computed(() => optionsFrom(props.products, 'category_id', 'category_name'));
-const brandOptions = computed(() => optionsFrom(props.products, 'brand_id', 'brand_name', 'brand_logo_url'));
+const catalogProducts = computed(() => props.products ?? []);
+const categoryOptions = computed(() => optionsFrom(catalogProducts.value, 'category_id', 'category_name'));
+const brandOptions = computed(() => optionsFrom(catalogProducts.value, 'brand_id', 'brand_name', 'brand_logo_url'));
 const visibleProducts = computed(() => {
     const term = query.value.trim().toLowerCase();
 
-    return [...props.products]
+    return [...catalogProducts.value]
         .filter((product) => {
             if (term !== '') {
                 const haystack = [
@@ -655,8 +657,12 @@ function removeLine(productId) {
                 </div>
             </div>
 
+            <Deferred data="products">
+                <template #fallback>
+                    <PagePulse />
+                </template>
             <p v-if="visibleProducts.length === 0" class="rounded-2xl border border-dashed border-navy/20 px-4 py-12 text-center text-sm text-black">
-                {{ products.length === 0 ? 'No products yet.' : 'No products match.' }}
+                {{ catalogProducts.length === 0 ? 'No products yet.' : 'No products match.' }}
             </p>
 
             <div v-else class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
@@ -737,6 +743,7 @@ function removeLine(productId) {
                     </div>
                 </article>
             </div>
+            </Deferred>
         </main>
 
         <div v-if="cartOpen" class="fixed inset-0 z-40 flex justify-end bg-black/40">

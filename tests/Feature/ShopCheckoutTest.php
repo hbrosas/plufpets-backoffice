@@ -87,35 +87,38 @@ class ShopCheckoutTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Site/Home')
                 ->where('filters.branch', $greenheights->id)
-                ->where('products.0.name', 'Bath')
-                ->where('products.0.item_name', 'Bath')
-                ->where('products.0.variant_name', null)
-                ->where('products.0.price_label', '₱250.00')
-                ->where('products.0.stock_label', 'In Stock')
-                ->where('products.1.name', 'Kibble · Large')
-                ->where('products.1.item_name', 'Kibble')
-                ->where('products.1.variant_name', 'Large')
-                ->where('products.1.price_label', '₱80.00')
-                ->where('products.1.stock_label', 'In Stock 2')
-                ->where('products.2.name', 'Treats')
-                ->where('products.2.stock_label', 'Out of Stock')
-                ->where('products.2.in_stock', false)
-                ->where('products.2.allows_preorder', true)
-                ->has('products', 3)
-                ->has('categories', 2));
+                ->has('categories', 2)
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('products.0.name', 'Bath')
+                    ->where('products.0.item_name', 'Bath')
+                    ->where('products.0.variant_name', null)
+                    ->where('products.0.price_label', '₱250.00')
+                    ->where('products.0.stock_label', 'In Stock')
+                    ->where('products.1.name', 'Kibble · Large')
+                    ->where('products.1.item_name', 'Kibble')
+                    ->where('products.1.variant_name', 'Large')
+                    ->where('products.1.price_label', '₱80.00')
+                    ->where('products.1.stock_label', 'In Stock 2')
+                    ->where('products.2.name', 'Treats')
+                    ->where('products.2.stock_label', 'Out of Stock')
+                    ->where('products.2.in_stock', false)
+                    ->where('products.2.allows_preorder', true)
+                    ->has('products', 3)));
 
         $this->get('/?branch='.$sanPedro->id)
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('products.1.price_label', '₱100.00')
-                ->where('products.1.stock_label', 'In Stock 9'));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('products.1.price_label', '₱100.00')
+                    ->where('products.1.stock_label', 'In Stock 9')));
 
         $this->get('/?branch='.$greenheights->id.'&category='.$food->id.'&q=Kibble')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->has('products', 3)
-                ->where('products.1.name', 'Kibble · Large')
-                ->where('products.1.category_name', 'Food'));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->has('products', 3)
+                    ->where('products.1.name', 'Kibble · Large')
+                    ->where('products.1.category_name', 'Food')));
     }
 
     public function test_checkout_uses_the_instruction_for_the_selected_branch(): void
@@ -191,19 +194,20 @@ class ShopCheckoutTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Site/Home')
-                ->has('products', 1)
-                ->where('products.0.name', 'Kibble')
-                ->where('products.0.description', 'Chicken and rice.')
-                ->where('products.0.price_label', '₱40.00 – ₱100.00')
-                ->where('products.0.in_stock', true)
-                ->where('products.0.stock', null)
-                ->has('products.0.variants', 2)
-                ->where('products.0.variants.0.variant_name', 'Large')
-                ->where('products.0.variants.0.price_label', '₱100.00')
-                ->where('products.0.variants.0.stock', 3)
-                ->where('products.0.variants.1.variant_name', 'Small')
-                ->where('products.0.variants.1.in_stock', false)
-                ->where('products.0.variants.1.allows_preorder', true));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->has('products', 1)
+                    ->where('products.0.name', 'Kibble')
+                    ->where('products.0.description', 'Chicken and rice.')
+                    ->where('products.0.price_label', '₱40.00 – ₱100.00')
+                    ->where('products.0.in_stock', true)
+                    ->where('products.0.stock', null)
+                    ->has('products.0.variants', 2)
+                    ->where('products.0.variants.0.variant_name', 'Large')
+                    ->where('products.0.variants.0.price_label', '₱100.00')
+                    ->where('products.0.variants.0.stock', 3)
+                    ->where('products.0.variants.1.variant_name', 'Small')
+                    ->where('products.0.variants.1.in_stock', false)
+                    ->where('products.0.variants.1.allows_preorder', true)));
     }
 
     public function test_home_hides_an_item_that_has_no_listed_price(): void
@@ -223,8 +227,9 @@ class ShopCheckoutTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Site/Home')
-                ->has('products', 1)
-                ->where('products.0.name', 'Kibble'));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->has('products', 1)
+                    ->where('products.0.name', 'Kibble')));
     }
 
     public function test_hidden_categories_stay_off_the_public_shop(): void
@@ -252,8 +257,9 @@ class ShopCheckoutTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->has('categories', 1)
                 ->where('categories.0.name', 'Food')
-                ->has('products', 1)
-                ->where('products.0.name', 'Kibble'));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->has('products', 1)
+                    ->where('products.0.name', 'Kibble')));
     }
 
     public function test_guest_checkout_saves_the_branch_price_without_a_sale(): void
@@ -388,9 +394,10 @@ class ShopCheckoutTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Site/Home')
-                ->where('products.0.name', 'Treats')
-                ->where('products.0.in_stock', false)
-                ->where('products.0.allows_preorder', false));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('products.0.name', 'Treats')
+                    ->where('products.0.in_stock', false)
+                    ->where('products.0.allows_preorder', false)));
     }
 
     public function test_out_of_stock_item_cannot_be_preordered_when_preorder_is_closed(): void
@@ -464,8 +471,9 @@ class ShopCheckoutTest extends TestCase
         $this->get('/?branch='.$branch->id)
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('products.0.stock', 0)
-                ->where('products.0.in_stock', false));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('products.0.stock', 0)
+                    ->where('products.0.in_stock', false)));
 
         $this->from('/')->post('/checkout', [
             'branch_id' => $branch->id,

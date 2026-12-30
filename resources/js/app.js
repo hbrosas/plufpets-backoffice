@@ -1,9 +1,12 @@
 import { createApp, Fragment, h } from 'vue';
-import { createInertiaApp } from '@inertiajs/vue3';
+import { createInertiaApp, Link } from '@inertiajs/vue3';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import FlashToast from './components/FlashToast.vue';
 import FullscreenButton from './components/FullscreenButton.vue';
 import PwaInstallPrompt from './components/PwaInstallPrompt.vue';
+
+Link.props.prefetch.default = true;
+Link.props.cacheFor.default = ['30s', '5m'];
 
 const appName = import.meta.env.VITE_APP_NAME || 'Employee Portal';
 const colorScheme = window.matchMedia('(prefers-color-scheme: dark)');
@@ -31,8 +34,15 @@ createInertiaApp({
         mountPwaInstallPrompt();
         mountFullscreenButton();
     },
+    defaults: {
+        prefetch: {
+            cacheFor: ['30s', '5m'],
+            hoverDelay: 50,
+        },
+    },
     progress: {
         color: '#053b63',
+        delay: 400,
     },
 });
 

@@ -154,9 +154,10 @@ class SalesReceiptControllerTest extends TestCase
             ->get('/backoffice/reports/commissions')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('report.total', '₱15.00')
-                ->has('report.employees', 1)
-                ->where('report.employees.0.name', 'Ben Cashier'));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('report.total', '₱15.00')
+                    ->has('report.employees', 1)
+                    ->where('report.employees.0.name', 'Ben Cashier')));
     }
 
     public function test_admin_can_waive_every_commission_on_a_receipt(): void

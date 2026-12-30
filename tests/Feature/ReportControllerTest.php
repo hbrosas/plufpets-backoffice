@@ -51,21 +51,23 @@ class ReportControllerTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Reports/Sales')
                 ->where('filters.preset', 'month')
-                ->where('sales.summary.collected', '₱210.00')
-                ->where('sales.summary.receipts', 4)
-                ->where('sales.summary.refunds', '₱999.00')
-                ->where('sales.branches.0.name', 'BGC')
-                ->where('sales.branches.0.total', '₱0.00')
-                ->where('sales.branches.1.name', 'Makati')
-                ->where('sales.branches.1.total', '₱210.00'));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('sales.summary.collected', '₱210.00')
+                    ->where('sales.summary.receipts', 4)
+                    ->where('sales.summary.refunds', '₱999.00')
+                    ->where('sales.branches.0.name', 'BGC')
+                    ->where('sales.branches.0.total', '₱0.00')
+                    ->where('sales.branches.1.name', 'Makati')
+                    ->where('sales.branches.1.total', '₱210.00')));
 
         $this->actingAsEmployee($this->employeeWith(['sales.view'], 'Day Viewer', '30011'))
             ->get('/backoffice/reports/sales?preset=day')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('sales.summary.collected', '₱150.00')
-                ->where('sales.summary.receipts', 2)
-                ->where('sales.summary.refunds', '₱999.00'));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('sales.summary.collected', '₱150.00')
+                    ->where('sales.summary.receipts', 2)
+                    ->where('sales.summary.refunds', '₱999.00')));
     }
 
     public function test_inventory_report_values_stock_at_the_initial_cost(): void
@@ -87,8 +89,9 @@ class ReportControllerTest extends TestCase
             ->get('/backoffice/reports/inventory')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('inventory.value', '₱80.00')
-                ->where('inventory.items.0.value', '₱80.00'));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('inventory.value', '₱80.00')
+                    ->where('inventory.items.0.value', '₱80.00')));
     }
 
     public function test_sales_report_counts_services_and_ranks_products_by_quantity(): void
@@ -126,22 +129,24 @@ class ReportControllerTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Reports/Sales')
-                ->where('sales.summary.services', 5)
-                ->where('sales.items', function ($items) {
-                    $shampoo = $items->firstWhere('name', 'Shampoo');
-                    $treats = $items->firstWhere('name', 'Treats');
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('sales.summary.services', 5)
+                    ->where('sales.items', function ($items) {
+                        $shampoo = $items->firstWhere('name', 'Shampoo');
+                        $treats = $items->firstWhere('name', 'Treats');
 
-                    return $shampoo['quantity'] === 4
-                        && $shampoo['total'] === '₱80.00'
-                        && $treats['quantity'] === 1
-                        && $treats['total'] === '₱40.00';
-                }));
+                        return $shampoo['quantity'] === 4
+                            && $shampoo['total'] === '₱80.00'
+                            && $treats['quantity'] === 1
+                            && $treats['total'] === '₱40.00';
+                    })));
 
         $this->actingAsEmployee($this->employeeWith(['sales.view'], 'Service Day', '30012'))
             ->get('/backoffice/reports/sales?preset=day')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('sales.summary.services', 3));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('sales.summary.services', 3)));
     }
 
     public function test_stock_report_lists_products_with_five_or_fewer_on_hand(): void
@@ -190,20 +195,21 @@ class ReportControllerTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Reports/Inventory')
-                ->where('inventory.items', function ($items) {
-                    $bowl = $items->firstWhere('product', 'Bowl');
-                    $shampoo = $items->firstWhere('product', 'Shampoo');
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('inventory.items', function ($items) {
+                        $bowl = $items->firstWhere('product', 'Bowl');
+                        $shampoo = $items->firstWhere('product', 'Shampoo');
 
-                    if ($bowl === null || $shampoo === null) {
-                        return false;
-                    }
+                        if ($bowl === null || $shampoo === null) {
+                            return false;
+                        }
 
-                    return $bowl['quantity'] === 0
-                        && $bowl['variant'] === null
-                        && $shampoo['quantity'] === 5
-                        && $shampoo['variant'] === 'Small'
-                        && ! $items->contains(fn (array $item): bool => $item['product'] === 'Bath');
-                }));
+                        return $bowl['quantity'] === 0
+                            && $bowl['variant'] === null
+                            && $shampoo['quantity'] === 5
+                            && $shampoo['variant'] === 'Small'
+                            && ! $items->contains(fn (array $item): bool => $item['product'] === 'Bath');
+                    })));
     }
 
     public function test_commissions_report_hides_other_employees_from_a_viewer(): void
@@ -229,35 +235,39 @@ class ReportControllerTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Reports/Commissions')
                 ->where('scope', 'self')
-                ->where('report.label', 'This month')
-                ->where('report.total', '₱47.00')
-                ->has('report.employees', 1)
-                ->where('report.employees.0.name', 'Ada Groomer')
-                ->where('report.employees.0.amount', '₱47.00')
-                ->has('report.employees.0.lines', 3));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('report.label', 'This month')
+                    ->where('report.total', '₱47.00')
+                    ->has('report.employees', 1)
+                    ->where('report.employees.0.name', 'Ada Groomer')
+                    ->where('report.employees.0.amount', '₱47.00')
+                    ->has('report.employees.0.lines', 3)));
 
         $this->actingAsEmployee($viewer)
             ->get('/backoffice/reports/commissions?preset=week')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('filters.preset', 'week')
-                ->where('report.total', '₱25.00'));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('report.total', '₱25.00')));
 
         $this->actingAsEmployee($viewer)
             ->get('/backoffice/reports/commissions?preset=year')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('report.total', '₱54.00'));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('report.total', '₱54.00')));
 
         $this->actingAsEmployee($viewer)
             ->get('/backoffice/reports/commissions?preset=custom&from=2026-06-08&to=2026-06-08')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('report.label', 'Jun 8, 2026')
-                ->where('report.total', '₱10.00')
-                ->has('report.employees.0.lines', 1)
-                ->where('report.employees.0.lines.0.date', 'Jun 8, 2026 9:00 AM')
-                ->where('report.employees.0.lines.0.commission', '₱10.00'));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('report.label', 'Jun 8, 2026')
+                    ->where('report.total', '₱10.00')
+                    ->has('report.employees.0.lines', 1)
+                    ->where('report.employees.0.lines.0.date', 'Jun 8, 2026 9:00 AM')
+                    ->where('report.employees.0.lines.0.commission', '₱10.00')));
     }
 
     public function test_commissions_report_lists_every_employee_for_a_sales_viewer(): void
@@ -278,16 +288,17 @@ class ReportControllerTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('scope', 'all')
-                ->where('report.total', '₱65.00')
-                ->has('report.employees', 2)
-                ->where('report.employees.0.name', 'Ben Cashier')
-                ->where('report.employees.0.amount', '₱40.00')
-                ->where('report.employees.1.name', 'Ada Groomer')
-                ->where('report.employees.1.amount', '₱25.00')
-                ->has('report.employees.0.lines', 1)
-                ->where('report.employees.0.lines.0.commission', '₱40.00')
-                ->has('report.employees.1.lines', 1)
-                ->where('report.employees.1.lines.0.commission', '₱25.00'));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('report.total', '₱65.00')
+                    ->has('report.employees', 2)
+                    ->where('report.employees.0.name', 'Ben Cashier')
+                    ->where('report.employees.0.amount', '₱40.00')
+                    ->where('report.employees.1.name', 'Ada Groomer')
+                    ->where('report.employees.1.amount', '₱25.00')
+                    ->has('report.employees.0.lines', 1)
+                    ->where('report.employees.0.lines.0.commission', '₱40.00')
+                    ->has('report.employees.1.lines', 1)
+                    ->where('report.employees.1.lines.0.commission', '₱25.00')));
     }
 
     public function test_commissions_report_lists_each_employees_transactions_in_the_filtered_period(): void
@@ -333,19 +344,20 @@ class ReportControllerTest extends TestCase
             ->get('/backoffice/reports/commissions')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('report.total', '₱28.00')
-                ->has('report.employees', 1)
-                ->has('report.employees.0.lines', 2)
-                ->where('report.employees.0.lines.0.date', 'Jun 15, 2026 11:00 AM')
-                ->where('report.employees.0.lines.0.transaction', 'POS-LATER')
-                ->where('report.employees.0.lines.0.item', 'The Full Pluf · Large')
-                ->where('report.employees.0.lines.0.amount', '₱200.00')
-                ->where('report.employees.0.lines.0.commission', '₱20.00')
-                ->where('report.employees.0.lines.1.date', 'Jun 15, 2026 10:00 AM')
-                ->where('report.employees.0.lines.1.transaction', 'POS-EARLY')
-                ->where('report.employees.0.lines.1.item', 'Shampoo')
-                ->where('report.employees.0.lines.1.amount', '₱80.00')
-                ->where('report.employees.0.lines.1.commission', '₱8.00'));
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('report.total', '₱28.00')
+                    ->has('report.employees', 1)
+                    ->has('report.employees.0.lines', 2)
+                    ->where('report.employees.0.lines.0.date', 'Jun 15, 2026 11:00 AM')
+                    ->where('report.employees.0.lines.0.transaction', 'POS-LATER')
+                    ->where('report.employees.0.lines.0.item', 'The Full Pluf · Large')
+                    ->where('report.employees.0.lines.0.amount', '₱200.00')
+                    ->where('report.employees.0.lines.0.commission', '₱20.00')
+                    ->where('report.employees.0.lines.1.date', 'Jun 15, 2026 10:00 AM')
+                    ->where('report.employees.0.lines.1.transaction', 'POS-EARLY')
+                    ->where('report.employees.0.lines.1.item', 'Shampoo')
+                    ->where('report.employees.0.lines.1.amount', '₱80.00')
+                    ->where('report.employees.0.lines.1.commission', '₱8.00')));
     }
 
     public function test_sales_report_limits_totals_and_the_chart_to_the_chosen_branch(): void
@@ -369,35 +381,37 @@ class ReportControllerTest extends TestCase
                 ->where('filters.branch_id', $makati->id)
                 ->where('branches.0.name', 'BGC')
                 ->where('branches.1.name', 'Makati')
-                ->where('sales.summary.collected', '₱125.00')
-                ->where('sales.summary.receipts', 2)
-                ->where('sales.chart.title', 'Sales by day')
-                ->where('sales.chart.points', function ($points) {
-                    $points = collect($points);
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('sales.summary.collected', '₱125.00')
+                    ->where('sales.summary.receipts', 2)
+                    ->where('sales.chart.title', 'Sales by day')
+                    ->where('sales.chart.points', function ($points) {
+                        $points = collect($points);
 
-                    return $points->count() === 30
-                        && $points->first()['name'] === 'Jun 1'
-                        && $points->last()['name'] === 'Jun 30'
-                        && $points->firstWhere('name', 'Jun 10')['total'] === '₱25.00'
-                        && $points->firstWhere('name', 'Jun 14')['total'] === '₱0.00'
-                        && $points->firstWhere('name', 'Jun 15')['total'] === '₱100.00'
-                        && $points->firstWhere('name', 'Jun 15')['receipts'] === 1;
-                }));
+                        return $points->count() === 30
+                            && $points->first()['name'] === 'Jun 1'
+                            && $points->last()['name'] === 'Jun 30'
+                            && $points->firstWhere('name', 'Jun 10')['total'] === '₱25.00'
+                            && $points->firstWhere('name', 'Jun 14')['total'] === '₱0.00'
+                            && $points->firstWhere('name', 'Jun 15')['total'] === '₱100.00'
+                            && $points->firstWhere('name', 'Jun 15')['receipts'] === 1;
+                    })));
 
         $this->actingAsEmployee($this->employeeWith(['sales.view'], 'Day Chart', '30021'))
             ->get('/backoffice/reports/sales?preset=day&branch_id='.$makati->id)
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('sales.summary.collected', '₱100.00')
-                ->where('sales.chart.title', 'Sales by hour')
-                ->where('sales.chart.points', function ($points) {
-                    $points = collect($points);
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('sales.summary.collected', '₱100.00')
+                    ->where('sales.chart.title', 'Sales by hour')
+                    ->where('sales.chart.points', function ($points) {
+                        $points = collect($points);
 
-                    return $points->count() === 24
-                        && $points->firstWhere('name', '9 AM')['total'] === '₱100.00'
-                        && $points->firstWhere('name', '9 AM')['receipts'] === 1
-                        && $points->firstWhere('name', '8 AM')['total'] === '₱0.00';
-                }));
+                        return $points->count() === 24
+                            && $points->firstWhere('name', '9 AM')['total'] === '₱100.00'
+                            && $points->firstWhere('name', '9 AM')['receipts'] === 1
+                            && $points->firstWhere('name', '8 AM')['total'] === '₱0.00';
+                    })));
 
         $export = $this->actingAsEmployee($this->employeeWith(['sales.view'], 'Export Chart', '30022'))
             ->get('/backoffice/reports/sales/export?preset=month&branch_id='.$makati->id);

@@ -45,15 +45,17 @@ class DashboardController extends Controller
         $trend = $request->string('trend')->toString();
 
         return Inertia::render('Dashboard', [
-            'pulse' => $canSeeSales ? $pulse->today() : null,
-            'categoryTrend' => $canSeeSales ? $pulse->categoryTrend($trend) : null,
-            'remittances' => $canSeeSales ? $pulse->remittances() : null,
-            'commissions' => $this->commissions($request, $reports, $canSeeAllCommissions, $employeeId),
-            'stock' => EmployeeSession::allows('inventory.view') ? $pulse->stock() : null,
-            'branchOrders' => $isEmployeeDashboard ? [] : $this->branchOrders(),
-            'attendance' => $isEmployeeDashboard ? $this->attendance($request->period(), $employeeId) : null,
-            'cashAdvances' => $isEmployeeDashboard ? $this->cashAdvances($employeeId) : null,
-            'schedule' => EmployeeSession::allows('staff.manage') ? $this->schedule($request) : null,
+            'pulse' => $canSeeSales ? Inertia::defer(fn () => $pulse->today()) : null,
+            'categoryTrend' => $canSeeSales ? Inertia::defer(fn () => $pulse->categoryTrend($trend)) : null,
+            'remittances' => $canSeeSales ? Inertia::defer(fn () => $pulse->remittances()) : null,
+            'commissions' => ($canSeeAllCommissions || $employeeId !== null)
+                ? Inertia::defer(fn () => $this->commissions($request, $reports, $canSeeAllCommissions, $employeeId))
+                : null,
+            'stock' => EmployeeSession::allows('inventory.view') ? Inertia::defer(fn () => $pulse->stock()) : null,
+            'branchOrders' => $isEmployeeDashboard ? [] : Inertia::defer(fn () => $this->branchOrders()),
+            'attendance' => $isEmployeeDashboard ? Inertia::defer(fn () => $this->attendance($request->period(), $employeeId)) : null,
+            'cashAdvances' => $isEmployeeDashboard ? Inertia::defer(fn () => $this->cashAdvances($employeeId)) : null,
+            'schedule' => EmployeeSession::allows('staff.manage') ? Inertia::defer(fn () => $this->schedule($request)) : null,
         ]);
     }
 

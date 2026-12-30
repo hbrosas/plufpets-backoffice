@@ -1,6 +1,7 @@
 <script setup>
-import { Head } from '@inertiajs/vue3';
+import { Deferred, Head } from '@inertiajs/vue3';
 import CommissionList from '../../components/CommissionList.vue';
+import PagePulse from '../../components/PagePulse.vue';
 import ReportPeriodFilter from '../../components/ReportPeriodFilter.vue';
 import AdminLayout from '../../layouts/AdminLayout.vue';
 
@@ -19,7 +20,7 @@ defineProps({
     },
     report: {
         type: Object,
-        required: true,
+        default: null,
     },
 });
 </script>
@@ -31,7 +32,12 @@ defineProps({
         <ReportPeriodFilter action="/backoffice/reports/commissions" export-url="/backoffice/reports/commissions/export" :filters="filters" />
     </Teleport>
 
-    <div class="mx-auto flex w-full max-w-6xl flex-col gap-6">
-        <CommissionList :report="report" :scope="scope" expandable />
-    </div>
+    <Deferred data="report">
+        <template #fallback>
+            <PagePulse />
+        </template>
+        <div class="mx-auto flex w-full max-w-6xl flex-col gap-6">
+            <CommissionList :report="report" :scope="scope" expandable />
+        </div>
+    </Deferred>
 </template>
