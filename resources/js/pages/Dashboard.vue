@@ -58,6 +58,9 @@ const requestsOpen = ref(false);
 const selectedDay = ref(null);
 const selectedActivity = ref(null);
 const reviewNotes = reactive({});
+const selectedRequestIds = ref([]);
+const requestIds = computed(() => props.schedule?.requests.map((filing) => filing.id) ?? []);
+const allRequestsSelected = computed(() => requestIds.value.length > 0 && requestIds.value.every((id) => selectedRequestIds.value.includes(id)));
 const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const calendarDays = computed(() => {
     if (!props.schedule?.month) {
@@ -133,8 +136,52 @@ function reviewRequest(filing, status) {
     router.put(`/backoffice/staff/approvals/${filing.id}`, {
         status,
         review_note: reviewNotes[filing.id] ?? '',
-    }, { preserveScroll: true, preserveState: true });
+    }, {
+        preserveScroll: true,
+        preserveState: true,
+        onSuccess: () => {
+            selectedRequestIds.value = selectedRequestIds.value.filter((id) => id !== filing.id);
+        },
+    });
 }
+
+function toggleRequest(id, checked) {
+    selectedRequestIds.value = checked
+        ? [...selectedRequestIds.value, id]
+        : selectedRequestIds.value.filter((selectedId) => selectedId !== id);
+}
+
+function toggleAllRequests(event) {
+    selectedRequestIds.value = event.target.checked ? [...requestIds.value] : [];
+}
+
+function reviewSelectedRequests(status) {
+    if (selectedRequestIds.value.length === 0) {
+        return;
+    }
+
+    const review_notes = {};
+
+    for (const id of selectedRequestIds.value) {
+        review_notes[id] = reviewNotes[id] ?? '';
+    }
+
+    router.post('/backoffice/staff/approvals/bulk', {
+        ids: selectedRequestIds.value,
+        status,
+        review_notes,
+    }, {
+        preserveScroll: true,
+        preserveState: true,
+        onSuccess: () => {
+            selectedRequestIds.value = [];
+        },
+    });
+}
+
+watch(requestIds, (ids) => {
+    selectedRequestIds.value = selectedRequestIds.value.filter((id) => ids.includes(id));
+});
 </script>
 
 <template>
@@ -699,12 +746,50 @@ function reviewRequest(filing, status) {
                 <button class="text-sm font-medium" type="button" @click="requestsOpen = false">Close</button>
             </div>
             <p v-if="schedule.requests.length === 0" class="text-sm text-ink/60 dark:text-foam/60">No requests waiting.</p>
-            <ul v-else class="flex flex-col gap-4">
+            <div v-else class="flex flex-wrap items-center gap-2">
+                <label class="flex items-center gap-2 text-sm">
+                    <input
+                        class="h-4 w-4 accent-pine"
+                        type="checkbox"
+                        :checked="allRequestsSelected"
+                        aria-label="Select all requests"
+                        @change="toggleAllRequests"
+                    />
+                    Select all
+                </label>
+                <p v-if="selectedRequestIds.length > 0" class="text-sm font-medium">{{ selectedRequestIds.length }} selected</p>
+                <button
+                    class="h-10 rounded-xl bg-pine px-3 text-sm font-medium text-foam disabled:opacity-70"
+                    type="button"
+                    :disabled="selectedRequestIds.length === 0"
+                    @click="reviewSelectedRequests('approved')"
+                >
+                    Approve
+                </button>
+                <button
+                    class="h-10 rounded-xl border border-mist px-3 text-sm font-medium disabled:opacity-70 dark:border-white/15"
+                    type="button"
+                    :disabled="selectedRequestIds.length === 0"
+                    @click="reviewSelectedRequests('rejected')"
+                >
+                    Reject
+                </button>
+            </div>
+            <ul v-if="schedule.requests.length > 0" class="flex flex-col gap-4">
                 <li v-for="filing in schedule.requests" :key="filing.id" class="flex flex-col gap-3 rounded-2xl border border-mist p-4 dark:border-white/10">
-                    <div class="flex flex-col gap-1">
-                        <p class="font-medium">{{ filing.employee }}</p>
-                        <p class="text-sm text-ink/55 dark:text-foam/50">{{ filing.employee_number }} · {{ filing.type_label }} · {{ filing.detail }}</p>
-                        <p v-if="filing.reason" class="text-sm">{{ filing.reason }}</p>
+                    <div class="flex items-start gap-3">
+                        <input
+                            class="mt-1 h-4 w-4 accent-pine"
+                            type="checkbox"
+                            :checked="selectedRequestIds.includes(filing.id)"
+                            :aria-label="`Select ${filing.employee} ${filing.type_label}`"
+                            @change="toggleRequest(filing.id, $event.target.checked)"
+                        />
+                        <div class="flex flex-col gap-1">
+                            <p class="font-medium">{{ filing.employee }}</p>
+                            <p class="text-sm text-ink/55 dark:text-foam/50">{{ filing.employee_number }} · {{ filing.type_label }} · {{ filing.detail }}</p>
+                            <p v-if="filing.reason" class="text-sm">{{ filing.reason }}</p>
+                        </div>
                     </div>
                     <label class="sr-only" :for="`dashboard-review-note-${filing.id}`">Note</label>
                     <input

@@ -432,6 +432,7 @@ Route::prefix('backoffice')->group(function () {
             Route::get('/staff', [EmployeeController::class, 'index'])->name('staff.index');
             Route::get('/staff/records', [EmployeeProfileController::class, 'index'])->name('staff.records.index');
             Route::get('/staff/approvals', [PayrollApprovalController::class, 'index'])->name('staff.approvals.index');
+            Route::post('/staff/approvals/bulk', [PayrollApprovalController::class, 'bulk'])->name('staff.approvals.bulk');
             Route::put('/staff/approvals/{payrollFiling}', [PayrollApprovalController::class, 'update'])->name('staff.approvals.update');
             Route::get('/staff/payroll', [RunPayrollController::class, 'show'])->name('staff.payroll.run');
             Route::get('/staff/payroll/prepare', [RunPayrollController::class, 'redirectToRun']);
