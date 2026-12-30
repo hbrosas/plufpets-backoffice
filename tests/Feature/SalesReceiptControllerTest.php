@@ -74,6 +74,39 @@ class SalesReceiptControllerTest extends TestCase
             ->where('receipt.payments.0.name', 'Cash'));
     }
 
+    public function test_receipt_show_includes_assigned_and_assisted_staff(): void
+    {
+        $sale = PosSale::factory()->create(['number' => 'POS-STAFF', 'sold_at' => now()]);
+        $item = PosSaleItem::factory()->create([
+            'pos_sale_id' => $sale->id,
+            'product_name' => 'Full groom',
+            'variant_name' => 'Standard',
+        ]);
+        PosSaleItemCommission::factory()->create([
+            'pos_sale_item_id' => $item->id,
+            'employee_name' => 'Mina Cruz',
+            'role' => CommissionRole::Assigned,
+        ]);
+        PosSaleItemCommission::factory()->create([
+            'pos_sale_item_id' => $item->id,
+            'employee_name' => 'Jose Reyes',
+            'role' => CommissionRole::Assigned,
+        ]);
+        PosSaleItemCommission::factory()->create([
+            'pos_sale_item_id' => $item->id,
+            'employee_name' => 'Ana Santos',
+            'role' => CommissionRole::Assisted,
+        ]);
+
+        $response = $this->actingAsEmployee()->get('/backoffice/sales/receipts/'.$sale->id);
+
+        $response->assertOk();
+        $response->assertInertia(fn (Assert $page) => $page
+            ->component('Sales/Receipts/Index')
+            ->where('receipt.items.0.assigned', ['Mina Cruz', 'Jose Reyes'])
+            ->where('receipt.items.0.assisted', ['Ana Santos']));
+    }
+
     public function test_guest_cannot_waive_a_commission(): void
     {
         $sale = PosSale::factory()->create();

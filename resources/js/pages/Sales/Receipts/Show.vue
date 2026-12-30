@@ -110,6 +110,12 @@ function recomputeCommissions() {
                             >
                                 {{ modifier.name }}<span v-if="modifier.option">: {{ modifier.option }}</span>
                             </p>
+                            <p v-if="(item.assigned ?? []).length" class="text-xs text-ink/50">
+                                Assigned {{ item.assigned.join(', ') }}
+                            </p>
+                            <p v-if="(item.assisted ?? []).length" class="text-xs text-ink/50">
+                                Assisted {{ item.assisted.join(', ') }}
+                            </p>
                         </td>
                         <td class="px-4 py-3">{{ item.quantity }}</td>
                         <td class="px-4 py-3">{{ item.unit_price }}</td>

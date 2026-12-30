@@ -8,7 +8,7 @@ class SaleReceipt
      * @param  array{
      *     sold_at: string,
      *     number: string,
-     *     items: list<array{name: string, quantity: int|string, subtotal: string}>,
+     *     items: list<array{name: string, quantity: int|string, subtotal: string, assigned?: list<string>, assisted?: list<string>}>,
      *     taxes?: list<array{name: string, amount: string}>,
      *     total: string,
      *     tendered: string,
@@ -31,6 +31,10 @@ class SaleReceipt
                 trim((string) $item['quantity']).'  '.self::ascii((string) $item['subtotal']),
                 $width,
             );
+
+            foreach (self::staffLines($item) as $staffLine) {
+                $lines[] = self::wrap($staffLine, $width);
+            }
         }
 
         foreach ($sale['taxes'] ?? [] as $tax) {
@@ -56,6 +60,28 @@ class SaleReceipt
         }
 
         return implode("\n", $lines);
+    }
+
+    /**
+     * @param  array{assigned?: list<string>, assisted?: list<string>}  $item
+     * @return list<string>
+     */
+    private static function staffLines(array $item): array
+    {
+        $lines = [];
+
+        foreach (['Assigned' => $item['assigned'] ?? [], 'Assisted' => $item['assisted'] ?? []] as $label => $names) {
+            $staff = array_values(array_filter(
+                array_map(fn (mixed $name): string => trim((string) $name), $names),
+                fn (string $name): bool => $name !== '',
+            ));
+
+            if ($staff !== []) {
+                $lines[] = $label.': '.implode(', ', $staff);
+            }
+        }
+
+        return $lines;
     }
 
     private static function ascii(string $value): string

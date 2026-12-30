@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\CatalogItemType;
+use App\Enums\CommissionRole;
 use App\Enums\InventoryHold;
 use App\Models\Branch;
 use App\Models\BranchInventory;
@@ -18,6 +19,7 @@ use App\Models\PaymentMethod;
 use App\Models\PosOpenOrder;
 use App\Models\PosSale;
 use App\Models\PosSaleItem;
+use App\Models\PosSaleItemCommission;
 use App\Models\PosSalePayment;
 use App\Models\PosShift;
 use App\Models\TaxFee;
@@ -639,11 +641,43 @@ class PosSaleControllerTest extends TestCase
         $response->assertJsonPath('checkout_success.change', '₱50.00');
         $this->assertStringContainsString('Kibble Large', (string) $response->json('receipt'));
         $this->assertStringContainsString('Cash', (string) $response->json('receipt'));
+        $this->assertStringNotContainsString('Assigned:', (string) $response->json('receipt'));
         $this->assertDatabaseCount('pos_sales', 0);
         $this->assertDatabaseHas('branch_inventories', [
             'catalog_item_variant_id' => $variant->id,
             'quantity' => 5,
         ]);
+    }
+
+    public function test_sale_preview_receipt_includes_assigned_and_assisted_staff(): void
+    {
+        $branch = Branch::factory()->create();
+        PosShift::factory()->create(['branch_id' => $branch->id]);
+        $service = CatalogItem::factory()->service()->create(['name' => 'Full groom']);
+        $variant = CatalogItemVariant::factory()->for($service)->create(['name' => 'Standard', 'price' => 1000]);
+        $groomer = $this->employeeOnService($service, 'Mina Cruz', 10, 0);
+        $assistant = $this->employeeOnService($service, 'Ana Santos', 0, 5);
+        $payment = PaymentMethod::factory()->create(['is_cash' => false]);
+
+        $response = $this->actingAsEmployee()
+            ->postJson("/backoffice/pos/register/{$branch->id}/sales/preview", [
+                'items' => [[
+                    'catalog_item_variant_id' => $variant->id,
+                    'quantity' => 1,
+                    'assigned_employee_ids' => [$groomer->id],
+                    'assisted_employee_ids' => [$assistant->id],
+                ]],
+                'payments' => [[
+                    'payment_method_id' => $payment->id,
+                    'amount' => '1000',
+                    'reference_number' => 'REF-1000',
+                ]],
+            ]);
+
+        $response->assertOk();
+        $this->assertStringContainsString('Assigned: Mina Cruz', (string) $response->json('receipt'));
+        $this->assertStringContainsString('Assisted: Ana Santos', (string) $response->json('receipt'));
+        $this->assertDatabaseCount('pos_sales', 0);
     }
 
     public function test_sale_keeps_the_number_printed_on_the_receipt(): void
@@ -1422,6 +1456,50 @@ class PosSaleControllerTest extends TestCase
         $this->assertStringContainsString('POS-20261019-0004', $receipt);
         $this->assertStringContainsString('Kibble Large', $receipt);
         $this->assertStringContainsString('Cash', $receipt);
+    }
+
+    public function test_sale_receipt_includes_assigned_and_assisted_staff(): void
+    {
+        $branch = Branch::factory()->create();
+        $sale = PosSale::factory()->create([
+            'branch_id' => $branch->id,
+            'number' => 'POS-20261019-0005',
+            'total' => 1000,
+            'amount_tendered' => 1000,
+            'change_due' => 0,
+        ]);
+        $item = PosSaleItem::factory()->create([
+            'pos_sale_id' => $sale->id,
+            'product_name' => 'Full groom',
+            'variant_name' => 'Standard',
+            'quantity' => 1,
+            'line_total' => 1000,
+        ]);
+        PosSaleItemCommission::factory()->create([
+            'pos_sale_item_id' => $item->id,
+            'employee_name' => 'Mina Cruz',
+            'role' => CommissionRole::Assigned,
+        ]);
+        PosSaleItemCommission::factory()->create([
+            'pos_sale_item_id' => $item->id,
+            'employee_name' => 'Ana Santos',
+            'role' => CommissionRole::Assisted,
+        ]);
+        PosSalePayment::factory()->create([
+            'pos_sale_id' => $sale->id,
+            'payment_method_name' => 'Cash',
+            'reference_number' => null,
+        ]);
+
+        $response = $this->actingAsEmployee()
+            ->getJson("/backoffice/pos/register/{$branch->id}/sales/{$sale->id}/receipt");
+
+        $response->assertOk();
+        $receipt = $response->json('receipt');
+        $this->assertIsString($receipt);
+        $this->assertStringContainsString('Full groom Standard', $receipt);
+        $this->assertStringContainsString('Assigned: Mina Cruz', $receipt);
+        $this->assertStringContainsString('Assisted: Ana Santos', $receipt);
     }
 
     public function test_sale_receipt_is_not_found_for_another_branch(): void

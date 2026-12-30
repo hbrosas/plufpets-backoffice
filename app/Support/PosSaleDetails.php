@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\CommissionRole;
 use App\Models\PosSale;
 use App\Models\PosSaleItem;
 use App\Models\PosSaleItemCommission;
@@ -43,6 +44,7 @@ class PosSaleDetails
                 'line_total' => Peso::format($item->line_total),
                 'notes' => $item->notes,
                 'modifiers' => $item->modifiers ?? [],
+                ...self::itemStaff($item),
             ]),
             'payments' => $sale->payments->map(fn (PosSalePayment $payment): array => [
                 'name' => $payment->payment_method_name,
@@ -91,5 +93,30 @@ class PosSaleDetails
         }
 
         return (string) $item->product_name;
+    }
+
+    /**
+     * @return array{assigned: list<string>, assisted: list<string>}
+     */
+    public static function itemStaff(PosSaleItem $item): array
+    {
+        return [
+            'assigned' => self::staffNames($item, CommissionRole::Assigned),
+            'assisted' => self::staffNames($item, CommissionRole::Assisted),
+        ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function staffNames(PosSaleItem $item, CommissionRole $role): array
+    {
+        return $item->commissions
+            ->filter(fn (PosSaleItemCommission $commission): bool => $commission->role === $role)
+            ->sortBy('id')
+            ->pluck('employee_name')
+            ->filter(fn (mixed $name): bool => is_string($name) && trim($name) !== '')
+            ->values()
+            ->all();
     }
 }

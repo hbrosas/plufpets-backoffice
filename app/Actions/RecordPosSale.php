@@ -771,6 +771,8 @@ class RecordPosSale
                 'name' => trim(($item['product_name'] ?? '').' '.($item['variant_name'] ?? '').(($item['is_free'] ?? false) ? ' Free' : '')),
                 'quantity' => $item['quantity'],
                 'subtotal' => Peso::format($item['line_total']),
+                'assigned' => $this->commissionNames($item['commissions'] ?? [], CommissionRole::Assigned),
+                'assisted' => $this->commissionNames($item['commissions'] ?? [], CommissionRole::Assisted),
             ], $prepared['items']),
             'payments' => $this->receiptPayments($prepared),
             'taxes' => array_map(fn (array $row): array => [
@@ -778,6 +780,29 @@ class RecordPosSale
                 'amount' => Peso::format($row['amount']),
             ], $prepared['tax_rows']),
         ];
+    }
+
+    /**
+     * @param  list<array{employee_name?: mixed, role?: mixed}>  $commissions
+     * @return list<string>
+     */
+    private function commissionNames(array $commissions, CommissionRole $role): array
+    {
+        $names = [];
+
+        foreach ($commissions as $commission) {
+            if (($commission['role'] ?? null) !== $role->value) {
+                continue;
+            }
+
+            $name = trim((string) ($commission['employee_name'] ?? ''));
+
+            if ($name !== '') {
+                $names[] = $name;
+            }
+        }
+
+        return $names;
     }
 
     private function assignedNumber(int $branchId, mixed $requested): string

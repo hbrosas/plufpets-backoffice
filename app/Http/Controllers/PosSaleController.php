@@ -18,6 +18,7 @@ use App\Models\PosShift;
 use App\Models\Printer;
 use App\Support\EmployeeSession;
 use App\Support\Peso;
+use App\Support\PosSaleDetails;
 use App\Support\SaleReceipt;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -154,7 +155,7 @@ class PosSaleController extends Controller
 
     private function receiptText(PosSale $sale, Branch $branch): string
     {
-        $sale->loadMissing(['items', 'payments', 'taxes', 'deliverySchedule']);
+        $sale->loadMissing(['items.commissions', 'payments', 'taxes', 'deliverySchedule']);
         $printer = Printer::defaultFor(PrinterRole::Receipt, $branch);
         $width = $printer !== null && $printer->paper_width_mm <= 58 ? 32 : 48;
         $soldAt = $sale->sold_at?->timezone((string) config('app.timezone'))->format('M j, Y g:i A') ?? '';
@@ -167,6 +168,7 @@ class PosSaleController extends Controller
                     'name' => trim($item->product_name.' '.$item->variant_name.($item->is_free ? ' Free' : '')),
                     'quantity' => $item->quantity,
                     'subtotal' => Peso::format($item->line_total),
+                    ...PosSaleDetails::itemStaff($item),
                 ])
                 ->all(),
             'taxes' => $sale->taxes

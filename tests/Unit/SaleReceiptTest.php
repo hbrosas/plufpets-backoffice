@@ -13,7 +13,13 @@ class SaleReceiptTest extends TestCase
             'sold_at' => 'Oct 19, 2026 2:46 PM',
             'number' => 'POS-20261019-0001',
             'items' => [
-                ['name' => 'Kibble Large', 'quantity' => 2, 'subtotal' => '₱200.00'],
+                [
+                    'name' => 'Kibble Large',
+                    'quantity' => 2,
+                    'subtotal' => '₱200.00',
+                    'assigned' => ['Mina Cruz', 'Jose Reyes'],
+                    'assisted' => ['Ana Santos'],
+                ],
             ],
             'total' => '₱200.00',
             'tendered' => '₱1,000.00',
@@ -27,6 +33,8 @@ class SaleReceiptTest extends TestCase
         $this->assertStringContainsString('Oct 19, 2026 2:46 PM - POS-20261019-0001', $text);
         $this->assertStringContainsString('Kibble Large', $text);
         $this->assertStringContainsString('2  P200.00', $text);
+        $this->assertStringContainsString('Assigned: Mina Cruz, Jose Reyes', $text);
+        $this->assertStringContainsString('Assisted: Ana Santos', $text);
         $this->assertStringContainsString('Total', $text);
         $this->assertStringContainsString('Tendered Amount', $text);
         $this->assertStringContainsString('P1,000.00', $text);
